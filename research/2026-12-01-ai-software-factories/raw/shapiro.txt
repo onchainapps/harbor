@@ -1,0 +1,115 @@
+Dan Shapiro's Blog
+
+Glowforge CEO, Wharton Research Fellow, Robot Turtles creator, Proud Dad
+
+Search · Twitter · LinkedIn · Research
+
+January 23, 2026
+
+The Five Levels: from Spicy Autocomplete to the Dark Factory
+
+In my last post, I wrote about technical deflation. We’re seeing the cost of code is dropping so fast that we
+need to change our tech debt payment plans. The smart teams are deferring payment on human hours today to pay
+them back with cheaper AI hours tomorrow.
+
+But how do you actually cash in on those cheap hours?
+
+If you are just using ChatGPT to write your regex, you aren’t really getting the benefits of deflation.
+You’re just typing faster. 
+
+I’ve now seen dozens of companies struggling to put AI to work writing code, and each one has moved through
+five clear tiers of automation. That felt familiar, and I realized that the federal government had been there
+first – but for cars. 
+
+In 2013, the NHTSA created the five levels of driving automation^1. This was helpful, because while the
+highest level at the time was only level 2^2, it let everyone have a common language for both where things
+were, and where things were going.  
+
+[image]
+
+Level Zero is your parents’ Volvo, maybe with an automatic transmission. Whether it’s vi or Visual Studio,
+not a character hits the disk without your approval. You might use AI as a search engine on steroids or
+occasionally hit tab to accept a suggestion, but the code is unmistakably yours. This is manual labor in a
+deflationary world.
+
+[image-1]
+
+At Level 1, you’ve got lanekeeping and cruise control. You’re writing the important stuff, but you offload
+specific, discrete tasks to your AI intern. “Write a unit test for this.” “Add a docstring.” You could be
+using anything from copy-paste ChatGPT to Copilot. You’re seeing speedups, but your job is unchanged. You’re
+still moving at the rate you type.
+
+[image-2]
+
+At Level 2, you’ve got Autopilot on the highway. As a coder, you feel free. You’ve got a junior buddy to hand
+off all your boring stuff to. This is where 90% of “AI-native” developers are living right now. You are
+pairing with the AI like a colleague. You get into a flow state; you’re more productive than you’ve ever
+been. You’re not using chat, you’re getting real mileage out of an AI-native coding tool. But here is the
+danger: level 2, and every level after it, feels like you are done. But you are not done.
+
+[image-3]
+
+Level 3 is a Waymo with a safety driver. You’re not a senior developer anymore; that’s your AI’s job. You
+are… a manager. You are the human in the loop. Your coding agent is always running multiple tabs. You spend
+your days reviewing code. So much code. Your life is diffs. For many people, this feels like things got
+worse.
+
+And almost everyone tops out here.
+
+[image-5]
+
+Level 4 is a robotaxi, and while it’s driving, you can do something else. You’re not a developer. You’re not
+a development manager either. You’ve now become that which you loathed: you’re a PM^3. You write a spec. You
+argue with it about the spec. You craft skills (for Claude Code, because most folks at level 4 seem to find
+their way to Claude Code). You plan schedules. You review plans. Then you leave for 12 hours, and check to
+see if the tests pass.
+
+I’m here.
+
+[image-8]
+
+At level 5, it’s not really a car any more. You’re not really running anybody else’s software any more. And
+your software process isn’t really a software process any more. It’s a black box that turns specs into
+software.
+
+Why Dark? Maybe you’ve heard of the Fanuc Dark Factory, the robot factory staffed by robots. It’s dark,
+because it’s a place where humans are neither needed nor welcome.
+
+I know a handful of people who are doing this. They’re small teams, less than five people. And what they’re
+doing is nearly unbelievable – and it will likely be our future.
+
+[image-7]
+
+Thanks to Jesse Vincent, Justin Massa, Ramon Marc, Tenzin Wangdhen, and Noah Radford (who wrote this
+incredible piece) for reading drafts of this.
+
+ 1. Actually they made four, which was really five because it was zero-based. Then they realized they had to
+    add a fifth. Which was actually the sixth. ↩︎
+ 2. The 2014 Mercedez-Benz S-Class Distronic Plus with Steering Assist. Who says AI companies have a monopoly
+    on catchy names? ↩︎
+ 3. Program manager? Project manager? Product manager? Yes. ↩︎
+
+Get new posts by email:
+
+[                    ]
+Subscribe
+Powered by follow.it Share:
+
+  • Twitter
+  • LinkedIn
+  • Facebook
+  • Email
+
+You might want to subscribe or follow me on Twitter so you don't miss new articles.
+
+Subscribe
+
+Prefer another channel? Follow along wherever it suits you best.
+
+  • Email
+  • RSS Feed
+  • Twitter
+
+  • LinkedIn
+  • Research
+

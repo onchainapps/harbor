@@ -1,0 +1,8 @@
+{
+  "name": "mirror-trader",
+  "repo": "/media/bakon/data/Dev/bakons/mirror-trader",
+  "notes": "Bun test suite, 567 tests, ~28s. Measured 2026-12-01. Gate for the Mold A pilot.",
+  "steps": [
+    { "id": "test", "cmd": "bun test", "timeoutSec": 600 }
+  ]
+}

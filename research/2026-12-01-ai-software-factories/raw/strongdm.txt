@@ -1,0 +1,432 @@
+Skip to content
+Blog Contact
+Get Started
+[                    ] 
+
+ 
+
+  • Solutions
+    Challenges Industries we serve Capabilities Identities Services we provide
+    Accelerate AI Securely
+    Enable secure AI adoption with visibility, governance, and control across identities, agents, and access
+    Defend Against AI Attacks
+    Protect your organization from AI-driven threats by securing identities, controlling access, and reducing
+    attack paths.
+    Cyber Insurance
+    Improve your cyber insurance readiness with stronger identity security, governance, and privileged access
+    controls.
+    Ransomware
+    Defend against ransomware by securing privileged identities, limiting access, and reducing attack paths.
+    Vendor Consolidation
+    Reduce complexity, strengthen security and improve IT ROI through platform consolidation.
+    Secure Remote Workforce
+    Secure access for employees, contractors, and third parties from anywhere.
+    Reduce Identity Risk
+    Gain visibility, control, and continuous authorization across every identity.
+    Operational Technology
+    Secure privileged access across operational technology (OT) environments
+    Financial Services
+    Reduce identity risk and strengthen governance across financial institutions.
+    Healthcare
+    Secure access to critical systems, patient data, and clinical environments.
+    Federal & Public
+    Support secure access, compliance, and operational resilience across public sector enterprises.
+    Energies & Critical Infrastructure
+    Protect critical systems and privileged access across essential infrastructure.
+    Education
+    Protect your educational institution from ransomware and data misuse. 
+    Visibility
+    Discover every human, machine, and AI identity across your environment.
+    Posture
+    Identify excessive privileges, policy gaps, and emerging identity risks.
+    Control
+    Apply authorization and access policies to every identity, session, and action.
+    Human Identities
+    Secure workforce, privileged, and third-party identities.
+    Machine Identities
+    Protect secrets, credentials, certificates, and non-human identities.
+    Agentic Identities
+    Govern and control access for AI agents and autonomous systems.
+    Cloud Status
+    Check availability and service health across Delinea cloud services.
+    Customer Support
+    Get product support, technical guidance, and help from Delinea experts.
+    Identity Security Maturity Model
+    Assess your identity security maturity and identify priorities for improvement.
+    Professional Services
+    Accelerate deployment, adoption, and value with expert implementation and advisory services.
+    Trust Center
+    Access Delinea security, privacy, compliance, and assurance information.
+    User Training
+    Build product knowledge and skills with Delinea training and learning resources.
+
+    2026 Gartner Magic Quadrant for Privileged Access Management
+
+     
+
+    View the Report
+  • Platform
+    Platform Overview Explore The Products Platform Ecosystem Delinea Fastpath Compare Delinea
+    The Delinea Platform
+    A unified identity security platform that protects human, machine and AI identities across your
+    enterprise.
+    Delinea Iris AI
+    AI-powered intelligence that delivers real-time insights, automation and continuous authorization.
+    Secret Server
+    Secure privileged credentials with enterprise password vaulting and session management.
+    Continuous Identity Discovery
+    Continuously discover and inventory every identity across your enterprise.
+    Credential Manager
+    Manage, rotate and protect privileged credentials across hybrid and cloud environments.
+    Fastpath Access Governance
+    Automate access governance, segregation of duties and compliance reporting.
+    Privilege Control for Servers
+    Enforce least privilege and application control across Windows and Linux servers.
+    Privileged Remote Access
+    Provide secure remote access for employees and third parties without exposing privileged credentials
+    Full Product Listing
+    Browse the complete Delinea product portfolio and find the right solution for your enterprise.
+    Integration Marketplace
+    Connect Delinea with your existing security, identity and IT ecosystem through a growing library of
+    certified integrations.
+    Why Delinea Fastpath
+    Discover how Delinea Fastpath helps enterprises govern access, reduce risk and strengthen compliance
+    across critical business applications.
+    Delinea Fastpath Access Control
+    Identify Segregation of Duties conflicts and sensitive access risk within and across business
+    applications.
+    Delinea Fastpath Access Review
+    Automate user access reviews and generate clear, consistent audit evidence with less manual effort.
+    Delinea Fastpath Change Tracking
+    Monitor critical permission, configuration and data changes across business applications.
+    Delinea Fastpath Access Provisioning
+    Automate compliant access requests, approvals, provisioning and deprovisioning.
+    Delinea vs CyberArk
+    Compare Delinea and CyberArk to see how the platforms differ in identity security, deployment and ease of
+    use.
+    Delinea vs BeyondTrust
+    Explore the key differences between Delinea and BeyondTrust across privileged access and identity
+    security.
+    Delinea vs Microsoft
+    See how Delinea extends beyond native Microsoft capabilities to deliver comprehensive identity security.
+    Delinea vs One Identity
+    See how Delinea authorizes every action at runtime, keeps credentials off users and AI agents and
+    supports your identity provider.
+    Delinea vs Saviynt
+    Explore how Delinea and Saviynt compare across identity security, governance and privileged access.
+    All Comparisons
+    See a complete listing of available Delinea comparisons.
+
+    Delinea Platform powered by Iris AI
+
+    Seamlessly build and apply context across all identities with intelligent authorization.
+
+    Try an interactive demo
+  • Resources
+    Learning Resources Product Resources Customer Stories Analyst Reports Get Started
+    All Resources
+    Browse Delinea’s complete library of educational content and resources.
+    Blogs
+    Stay up to date with the latest identity security insights and industry trends.
+    Videos
+    Watch product demonstrations, customer stories and educational content.
+    Webinars
+    Join expert-led webinars covering identity security and best practices.
+    Events
+    Discover upcoming conferences, webinars and Delinea events.
+    Ebooks
+    Download in-depth guides, research and educational resources.
+    Glossary
+    Understand key identity security, cybersecurity, and privileged access terms with Delinea’s comprehensive
+    glossary.
+    Podcast
+    Enjoy freshly brewed hot takes with our Grounds for Access podcast.
+    Product Documentation
+    Access technical guides, product documentation, and implementation resources.
+    Solution Briefs
+    Learn how Delinea solutions address specific business and security challenges.
+    Trust Center
+    Review security, compliance, privacy, and trust-related information.
+    Case Studies
+    See how organizations strengthen identity security with Delinea.
+    Customer Reviews
+    Read customer experiences and independent reviews of Delinea.
+    All Analyst Reports
+    Browse all available research and analysis from leading firms.
+    Start Demo
+    Explore Delinea solutions through a self-guided interactive experience.
+    Live Demo
+    See Delinea in action with a personalized demonstration from our team.
+    Free Trial
+    Evaluate Delinea solutions in your own environment with a free trial.
+
+    The High Stakes of Securing AI
+
+     
+
+    View the Guide
+  • Customers
+    Customer Experience Customer Resources
+    Customer Success
+    Maximize the value of your Delinea investment with expert guidance and ongoing success planning.
+    Professional Services
+    Accelerate deployment and optimize your identity security strategy with Delinea experts.
+    User Training
+    Build product knowledge and develop expertise through Delinea training and certification programs.
+    Cloud Status
+    View the real-time status and availability of Delinea cloud services.
+    Customer Community
+    Connect with peers, share knowledge and discover best practices from the Delinea community.
+    Integrations Marketplace
+    Explore integrations that extend and enhance the Delinea Platform across your technology ecosystem.
+    Product Documentation
+    Access technical documentation, product guides, APIs and implementation resources.
+    Technical Support
+    Get expert assistance, troubleshoot issues and manage support requests.
+    Trust Center
+    Review Delinea’s security, compliance, privacy and trust information.
+
+    delinea-logo-pi_logo_light
+
+    What we like most about Delinea's product is its intuitive, user-friendly interface that simplifies
+    complex privileged access management tasks.
+
+    Senior IAM Manager - Services (non-Government)
+
+  • Partners
+    Partner Program Technology partners Partner resources
+    Partner Advantage Program
+    Learn about the benefits, training, and support available to partners.
+    Technology Ecosystem Partners
+    Integrated solutions for identity, cloud, and enterprise security.
+    Integration Marketplace
+    Explore Delinea’s full ecosystem of technology integrations.
+    Partner Portal
+    Access partner tools, resources, and enablement materials.
+    Training & Certifications
+    Build expertise and validate your knowledge across Delinea solutions.
+
+     
+
+     
+
+    Delinea Partner Program
+  • Company
+    About Delinea News & Media Careers
+    About Delinea
+    Learn about Delinea’s mission, vision, and approach to identity security.
+    The Delinea Difference
+    Discover what sets Delinea apart in securing human, machine, and AI identities.
+    Leadership Team
+    Meet the leaders driving Delinea’s strategy and innovation.
+    Contact Us
+    Connect with our teams around the world.
+    Company News
+    Stay up to date with the latest Delinea announcements and business updates
+    Press Room
+    Access media resources, press releases, and company information.
+    Life at Delinea
+    Discover our culture, values, and what it’s like to work at Delinea.
+    Join the Team
+    Help shape the future of identity security with Delinea.
+
+     
+
+     
+
+    Learn the Delinea Difference
+
+StrongDM — Now part of Delinea
+
+StrongDM is now part of Delinea, delivering just-in-time access and runtime authorization to the execution
+layer — closing the gap between when access is granted and what happens next.
+
+Are you a StrongDM customer? Here's what to know.
+Your deployment, login and support channels work the same way today. Nothing changes on your end. Here's
+where to go for status, support and your account.
+
+  • Cloud status
+
+    Check real-time service availability
+    [delinea-ph]
+  • Customer support
+
+    Open or track a support request
+    [delinea-ph]
+  • Login
+
+    Access your StrongDM / Delinea account
+    [delinea-ph]
+  • Community
+
+    Ask questions and, share best practices
+    [delinea-ph]
+
+ 
+
+Runtime authorization for every identity type
+Delinea continuously verifies identity, device and risk before granting access, no matter what’s behind it,
+then keeps enforcing policy for as long as the session runs. Explore the capability across the pages below.
+
+  • Human identities
+
+    Secure workforce, privileged and third-party identities, continuously.
+  • AI Agent identities
+
+    Govern AI agent access, decisions and actions.
+  • Machine identities
+
+    Protect secrets, certificates, keys and workloads.
+  • Just-in-time & zero standing privilege
+
+    Enforce Time-bound, policy-based access with nothing left standing between logins.
+  • Security audit & compliance
+
+    Capture session recording and audit-ready evidence across every identity.
+  • 
+    The Delinea Platform
+
+    See everything else the Delinea Platform has to offer.
+
+Hear from Delinea and StrongDM’s CEOs 
+
+In this conversation, Delinea CEO Art Gilliland and StrongDM CEO Tim Prendergast discuss why this acquisition
+is a purposeful step forward in achieving our shared long-term vision, how we’ll address market gaps, and how
+we’ll ensure continuity and trust during the transition. 
+
+Identity security designed for always-on environments 
+
+With Delinea and StrongDM, Zero Standing Privilege becomes operational without requiring you to rip and
+replace your existing stack. With our combined capabilities, customers can:
+
+Our customers will be able to: 
+
+  • Continuously govern privileged access for every human and non-human identity across cloud and on-premise
+    environments.
+  • Enforce least privilege at the moment of action using Delinea Iris AI to support both ephemeral and
+    credential-based access models.
+  • Modernize PAM without disruption through just-in-time runtime authorization that delivers a unified
+    policy, enforcement, and audit layer across environments.
+  • Secure real-time access to cloud infrastructure, production databases, containers, and CI/CD pipelines
+    through continuous authorization without slowing developers or automation.
+  • Maintain unified visibility and auditability across environments with reporting that shows who accessed
+    what, when, and how across human and non-human identities.
+
+Developers ship faster, AI agents operate securely, and the business moves without compromise.
+
+Request Information
+
+Additional Resources
+
+Delinea + StrongDM: Redefining Identity Security for the Agentic AI Era
+
+Read the blog
+[delinea-im]
+Why We're Acquiring StrongDM: Bringing Continuous Authorization to the Delinea Platform
+
+Read the blog
+[delinea-im]
+Delinea and StrongDM to Unite to Redefine Identity Security for the Agentic AI Era
+
+Read the press release
+[delinea-ba]
+Delinea + StrongDM: Redefining identity security for the agentic AI era
+
+Watch on demand
+[delinea-we]
+Delinea + StrongDM: Technical Deep Dive
+
+Wath on demand
+[delinea-we]
+
+StrongDM Acquisition Timeline
+
+
+dellinea-timeline-strongdm-close
+
+ 
+
+ 
+
+  • Blog
+  • Login
+  • Contact Us
+
+On LinkedIn On X (Twitter) On Facebook On YouTube On Podcast
+
+  • 
+      □ About Delinea
+      □ The Delinea Difference
+      □ Delinea News
+      □ Press Room
+      □ Join the Team
+      □ Trust Center
+      □ Legal
+
+  • Platform
+      □ The Delinea Platform
+      □ Delinea Iris AI
+      □ Discovery & Inventory
+      □ Identity Posture & Threat Analysis
+      □ Protected Credentials & Vaulting
+      □ Privileged Secure Access
+      □ Just in Time & Zero Standing Privilege
+      □ Segregation of Duties & GRC
+    Partners
+      □ Delinea Partner Program
+      □ Partner Portal
+      □ Integration Partners
+      □ Technology Partners
+  • Products
+      □ Account Lifecycle Manager
+      □ Connection Manager
+      □ Delinea Platform
+      □ Fastpath Access Control
+      □ Fastpath Access Provisioning
+      □ Fastpath Access Review
+      □ Fastpath Change Tracking
+      □ Identity Threat Protection
+      □ Privilege Control for Cloud Entitlements
+      □ Privilege Control for Servers
+      □ Privilege Manager
+      □ Privileged Remote Access
+      □ Secret Server
+      □ Server PAM
+  • Solutions
+      □ IT Admin
+      □ Workforce
+      □ Machine
+      □ AI
+      □ Developer
+      □ Identity Security Maturity Model
+      □ Secure AI
+      □ Audit and Compliance
+      □ Cyber Insurance
+      □ Secure Remote Workforce
+      □ Zero Trust
+  • Customers
+      □ Customer Success
+      □ Professional Services
+      □ User Training
+      □ Cloud Status
+      □ Customer Community
+      □ Product Documentation
+      □ Technical Support
+      □ Trust Center
+    Resources
+      □ Analyst Reports
+      □ Case Studies
+      □ Datasheets
+      □ Demos
+      □ eBooks
+      □ Free Tools
+      □ Infographics
+      □ Solutions Briefs
+      □ Trials
+      □ Videos
+      □ Webinars
+      □ White Papers
+
+© 2026 Copyright Delinea
+Privacy Policy Terms of Use MSLA Sitemap Your Privacy Choices California Consumer Privacy Act (CCPA) Opt-Out
+Icon

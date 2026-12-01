@@ -1,0 +1,17 @@
+{
+  "name": "harbor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A workflow for building software with agents: gate before loop, loop never merges. Bun/TypeScript.",
+  "scripts": {
+    "verify": "bun workflow/src/verify.ts",
+    "fetch": "bun fetch.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}
