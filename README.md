@@ -29,12 +29,22 @@ review work.
 ```bash
 export PATH="$HOME/.bun/bin:$PATH"
 
-bun workflow/src/verify.ts --recipe mirror-trader          # run a gate
-bun workflow/src/verify.ts --recipe mirror-trader --pr     # evidence block for a PR body
-bun workflow/src/verify.ts --recipe ./workflow/recipes/x.json --repo /path --json
-bun test                                                   # tests for the tooling
-bunx tsc --noEmit
+harbor help                                              # the CLI (bun link puts it on PATH)
+harbor gate wild-west-client                             # run a gate
+harbor gate wild-west-client --pr                        # evidence block for a PR body
+harbor doctor --repo <path>                              # is this repo armed?
+harbor slices                                            # what is queued
+harbor new 07-thing "Thing that must happen"             # slice from the template
+harbor lesson "what happened; what it cost; the rule"    # append to LESSONS.md
+
+bun test && bunx tsc --noEmit                            # tests for the tooling
 ```
+
+Without `bun link`, prefix everything with `bun workflow/src/cli.ts`.
+
+**`harbor doctor` is the reason the CLI exists.** It is the executable half of `POINTERS.md`: it checks that the
+gate is defined, that it has actually run recently and passed, that the repo-specific skills are present, and
+that the **deny hook** exists. Exit 1 means *do not arm the loop*, and it says which dependency is missing.
 
 A **recipe** is the gate: a JSON file, an ordered list of commands, an exit code, and a recorded verdict.
 Anything a stranger can rerun is a gate. Anything else is a claim.

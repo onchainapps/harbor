@@ -10,6 +10,9 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
+  "bin": {
+    "harbor": "./workflow/src/cli.ts"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^5.9.0"
