@@ -38,12 +38,19 @@ interface StepResult {
   cmd: string;
   exit: number | null;
   ms: number;
-  skipped: boolean;
+  status: StepStatus;
   tail: string[]; // last lines of output
 }
 
+// A fixed vocabulary, borrowed from Selûne's evidence records: a missing tool is not a failing test,
+// and telling them apart is what stops you debugging a phantom at 02:00.
+// No "skipped": a step that does not run is not allowed to exist — the run stops at the first failure.
+type StepStatus = "passed" | "failed" | "timeout" | "tool-error";
+
 interface Verdict {
   verdict: "pass" | "fail";
+  status: StepStatus;
+  digest: string; // sha256 of the record body, so the file cannot be edited into a pass
   recipe: string;
   repo: string;
   startedAt: string;
@@ -111,7 +118,11 @@ async function runStep(repo: string, step: Step): Promise<StepResult> {
   });
 
   const timeoutMs = (step.timeoutSec ?? 900) * 1000;
-  const timer = setTimeout(() => proc.kill("SIGKILL"), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    proc.kill("SIGKILL");
+  }, timeoutMs);
 
   const [stdout, stderr] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -128,14 +139,31 @@ async function runStep(repo: string, step: Step): Promise<StepResult> {
   // stream a little so a long step isn't silent
   for (const l of lines.slice(-5)) console.error(`   | ${l}`);
 
+  const missingTool =
+    exit === 127 || /command not found|No such file or directory: .*\bbin\//.test(stderr);
+
+  const status: StepStatus = timedOut
+    ? "timeout"
+    : exit === 0
+      ? "passed"
+      : missingTool
+        ? "tool-error"
+        : "failed";
+
   return {
     id: step.id,
     cmd: step.cmd,
     exit,
     ms: Math.round(performance.now() - started),
-    skipped: false,
+
+    status,
     tail: lines.slice(-TAIL_LINES),
   };
+}
+
+/** sha256 over the record body — the digest goes in the filename and is recomputed on read. */
+function digestOf(body: unknown): string {
+  return new Bun.CryptoHasher("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16);
 }
 
 const args = parseArgs(Bun.argv.slice(2));
@@ -165,8 +193,13 @@ for (const step of recipe.steps) {
   if (!args.json) console.error(`✓ ${step.id} ${r.ms}ms\n`);
 }
 
-const verdict: Verdict = {
-  verdict: failedOn ? "fail" : "pass",
+// Overall status is the status of the step that stopped the run, or "passed".
+const failedStep = failedOn ? results.find((r) => r.id === failedOn) : undefined;
+const status: StepStatus = failedStep?.status ?? "passed";
+
+const body = {
+  verdict: failedOn ? ("fail" as const) : ("pass" as const),
+  status,
   recipe: recipe.name,
   repo,
   startedAt,
@@ -174,10 +207,15 @@ const verdict: Verdict = {
   steps: results,
   ...(failedOn ? { failedOn } : {}),
 };
+const digest = digestOf(body);
+const verdict: Verdict = { ...body, digest } as Verdict;
 
 await mkdir(EVIDENCE_DIR, { recursive: true });
 const stamp = startedAt.replace(/[:.]/g, "-");
-const evidencePath = join(EVIDENCE_DIR, `${stamp}-${recipe.name.replace(/[^\w.-]/g, "_")}.json`);
+const evidencePath = join(
+  EVIDENCE_DIR,
+  `${stamp}-${recipe.name.replace(/[^\w.-]/g, "_")}-${digest}.json`,
+);
 await Bun.write(evidencePath, `${JSON.stringify(verdict, null, 2)}\n`);
 
 if (args.json) {
@@ -185,19 +223,30 @@ if (args.json) {
 } else if (args.pr) {
   const secs = (verdict.ms / 1000).toFixed(1);
   const out: string[] = [];
-  out.push(`**Gate:** \`${recipe.name}\` — **${verdict.verdict}** in ${secs}s`, "");
-  out.push("| step | cmd | exit | ms |");
-  out.push("|---|---|---|---|");
-  for (const s of verdict.steps) out.push(`| ${s.id} | \`${s.cmd}\` | ${s.exit} | ${s.ms} |`);
+  out.push(
+    `**Gate:** \`${recipe.name}\` — **${verdict.verdict}** (${verdict.status}) in ${secs}s · evidence \`${digest}\``,
+    "",
+  );
+  out.push("| step | cmd | status | exit | ms |");
+  out.push("|---|---|---|---|---|");
+  for (const s of verdict.steps) out.push(`| ${s.id} | \`${s.cmd}\` | ${s.status} | ${s.exit} | ${s.ms} |`);
   if (failedOn) {
     const step = verdict.steps.find((s) => s.id === failedOn)!;
-    out.push("", `Failing output (\`${failedOn}\`), last lines:`, "```", ...step.tail, "```");
+    const note =
+      step.status === "tool-error"
+        ? "\n**tool-error** — the command was not found. This is a missing dependency, not a failing test."
+        : step.status === "timeout"
+          ? "\n**timeout** — the step was killed. Check whether the environment is slow or hung."
+          : "";
+    out.push("", `Failing output (\`${failedOn}\`), last lines:`, "```", ...step.tail, "```", note);
   }
   out.push("", `Evidence: \`${evidencePath}\``);
   console.log(out.join("\n"));
 } else {
   const secs = (verdict.ms / 1000).toFixed(1);
-  console.log(`${verdict.verdict.toUpperCase()}  ${recipe.name}  ${secs}s  (${results.length} steps)`);
+  console.log(
+    `${verdict.verdict.toUpperCase()}  ${recipe.name}  ${verdict.status}  ${secs}s  (${results.length} steps)  ${digest}`,
+  );
   console.log(`evidence: ${evidencePath}`);
 }
 

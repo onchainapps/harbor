@@ -29,6 +29,7 @@ if it read a skill it never loaded.
 | `never-break-the-shared-tree` | same | **ADAPT** | Absorbed into invariant #3 (one slice, one worktree). Keep the skill; do not duplicate the rule in three places. |
 | `harsh-critic`, `animation-quality-gate`, `reference-look-calibration`, `dev-lab-authoring`, `tripo-to-mixamo` | same | **REFERENCE** | Domain gates. Loaded per slice, never globally. |
 | `block-destructive-git.mjs` | `wild_west/client/.hermes/hooks/` | **DEPEND** | Our deny list. We do not write a second one. If the hook is missing, `install.ts` refuses to arm the loop. |
+| **Selûne** (Charles Hoskinson, Apache-2.0) | `github.com/CharlesHoskinson/selune` | **REFERENCE** | We borrow four mechanisms — verdict vocabulary, content-addressed evidence, held-out test protection, obligations — and adopt none of the platform. It is MoonBit-bound (MARS, Z3/Quint proofs, typed-replay engine), but it already ships a `typescript.adapter.json`, which is the proof that the gate half is language-agnostic. Analysis: `workflow/SELUNE-VS-HARBOR.md`. |
 
 ## Harness features (what runs the work)
 
