@@ -30,6 +30,13 @@ interface Recipe {
   name: string;
   repo?: string;
   notes?: string;
+  /** Ref the guard diffs against. Default "main". */
+  base?: string;
+  /**
+   * Held-out paths. A change touching any of these fails the gate before any command runs.
+   * This is the mechanism that stops an agent weakening the test it is being graded by.
+   */
+  protect?: string[];
   steps: Step[];
 }
 
@@ -166,6 +173,76 @@ function digestOf(body: unknown): string {
   return new Bun.CryptoHasher("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16);
 }
 
+/* ------------------------------------------------------------------ guard */
+
+async function git(repo: string, args: string[]): Promise<{ code: number; out: string; err: string }> {
+  const p = Bun.spawn(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([
+    new Response(p.stdout).text(),
+    new Response(p.stderr).text(),
+  ]);
+  return { code: await p.exited, out, err };
+}
+
+/**
+ * Held-out guard. Fails the gate when the working tree changes a protected path.
+ *
+ * Two sources are checked, because either alone is a hole:
+ *   - `git diff --name-only <base>`  → committed changes on this branch
+ *   - `git ls-files --others`        → new untracked files (how you add a held-out test)
+ */
+async function runGuard(repo: string, protect: string[], base: string): Promise<StepResult> {
+  const t0 = performance.now();
+  const id = "guard:protected";
+  const norm = (p: string) => p.replace(/^\.\//, "");
+
+  // No `base` in the recipe? Detect one rather than defaulting to a guess: plenty of repos are `master`,
+  // not `main`, and a wrong default would either fail closed forever or, worse, diff against nothing.
+  let ref = base;
+  const candidates = ref ? [ref] : ["main", "master", "origin/HEAD"];
+  for (const c of candidates) {
+    const r = await git(repo, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]);
+    if (r.code === 0) {
+      ref = c;
+      break;
+    }
+  }
+  if (!ref || (await git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])).code !== 0) {
+    return {
+      id,
+      cmd: `git diff --name-only <base>`,
+      exit: null,
+      ms: Math.round(performance.now() - t0),
+      status: "tool-error",
+      tail: [
+        `no usable base ref (tried ${candidates.join(", ")}) — cannot prove the held-out paths are untouched`,
+      ],
+    };
+  }
+
+  const [diff, untracked] = await Promise.all([
+    git(repo, ["diff", "--name-only", base]),
+    git(repo, ["ls-files", "--others", "--exclude-standard"]),
+  ]);
+
+  const changed = [...diff.out.split("\n"), ...untracked.out.split("\n")]
+    .map((l) => norm(l.trim()))
+    .filter(Boolean);
+
+  const hits = changed.filter((f) => protect.some((p) => f === norm(p) || f.startsWith(norm(p))));
+
+  return {
+    id,
+    cmd: `git diff --name-only ${ref} (protect: ${protect.join(", ")})`,
+    exit: hits.length ? 1 : 0,
+    ms: Math.round(performance.now() - t0),
+    status: hits.length ? "failed" : "passed",
+    tail: hits.length
+      ? [`held-out path modified: ${hits.join(", ")}`, "Reverse the change; held-out tests are not the agent's to edit."]
+      : [`${changed.length} changed path(s), none protected`],
+  };
+}
+
 const args = parseArgs(Bun.argv.slice(2));
 const recipe = await loadRecipe(args.recipe);
 const repo = resolve(args.repo || recipe.repo || process.cwd());
@@ -179,7 +256,21 @@ let failedOn: string | undefined;
 
 if (!args.json) console.error(`gate: ${recipe.name}  repo: ${repo}\n`);
 
-for (const step of recipe.steps) {
+// Held-out guard runs first: if a protected path was touched, no command is worth running.
+if (recipe.protect?.length) {
+  if (!args.json) console.error(`→ guard:protected  [${recipe.protect.join(", ")}]`);
+  const g = await runGuard(repo, recipe.protect, recipe.base ?? "main");
+  results.push(g);
+  if (!args.json) for (const l of g.tail) console.error(`   | ${l}`);
+  if (g.status !== "passed") {
+    failedOn = g.id;
+    if (!args.json) console.error(`✗ ${g.id} ${g.status} in ${g.ms}ms\n`);
+  } else if (!args.json) {
+    console.error(`✓ ${g.id} ${g.ms}ms\n`);
+  }
+}
+
+for (const step of failedOn ? [] : recipe.steps) {
   if (!args.json) console.error(`→ ${step.id}: ${step.cmd}`);
   const r = await runStep(repo, step);
   results.push(r);

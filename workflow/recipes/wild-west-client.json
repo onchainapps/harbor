@@ -1,6 +1,8 @@
 {
   "name": "wild-west-client",
   "repo": "/media/bakon/data/Dev/bakons/wild_west/client/.worktrees/play",
+  "base": "main",
+  "protect": [".hermes/hooks/", ".hermes/skills/", "tests/held-out/"],
   "notes": "FAST gate for the loop — typecheck only. Measured 2026-12-01 on branch wt/play @834a568: tsc 15.6s. This is the gate every slice must pass. The bundle step is deliberately NOT here: `vite build` measured 509.7s (8.5 min, 45M dist, sourcemap:true, Babylon core), 33x the typecheck, and it would make the loop unusable. Full gate lives in wild-west-client-bundle.json (pre-merge/nightly). WebGL smoke stays manual: `bun run smoke:webgl`.",
   "steps": [
     { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 }

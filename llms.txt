@@ -1,0 +1,47 @@
+# harbor
+
+> Gate before loop. The loop never merges. A workflow for building software with agents, in TypeScript + Bun.
+
+## Start here
+
+- [AGENTS.md](AGENTS.md): the contract. Modes (greenfield / continue / rescue), five invariants, prohibitions.
+- [POINTERS.md](POINTERS.md): every external skill or tool, with a verdict (DEPEND / ADAPT / REFERENCE / REPLACE).
+- [README.md](README.md): agent protocol, command exit codes, recipe schema, file contracts.
+
+## Commands
+
+- `harbor gate <recipe> [--pr] [--json]`: run a gate. Exit 0 pass, 1 fail, 2 usage.
+- `harbor doctor --repo <path> [--json]`: is the repo armed. Exit 0 armed, 1 not armed.
+- `harbor slices`: list the queue in `tasks/`.
+- `harbor new <slug> "<title>"`: create a slice from `workflow/templates/slice.md`.
+- `harbor lesson "<text>"`: append to `workflow/LESSONS.md`.
+
+## The gate
+
+`workflow/src/verify.ts` runs a recipe (`workflow/recipes/*.json`): an ordered list of shell steps, a `base` ref,
+and `protect` path prefixes. A run emits a verdict with status `passed` / `failed` / `timeout` / `tool-error`
+and writes content-addressed evidence to `.harbor/evidence/<ISO>-<recipe>-<digest>.json`.
+
+If a changed or untracked file matches a `protect` prefix, the gate fails **before** any command runs. That is
+what stops an agent from weakening the test it is being graded by.
+
+## Writing code here
+
+- TypeScript + Bun only. Python only where a host system requires it (Hermes plugins are Python).
+- Shell is fine for one-off plumbing, not for anything this repo keeps.
+- Every tool gets a test: `bun test`. Types: `bunx tsc --noEmit`.
+
+## Docs
+
+- [workflow/OPTIONS.md](workflow/OPTIONS.md): six ways people build agent factories, mapped to real tooling.
+- [workflow/RECOMMENDATION.md](workflow/RECOMMENDATION.md): the chosen shape and its acceptance criteria.
+- [workflow/WALKTHROUGH.md](workflow/WALKTHROUGH.md): a new app, Day 0 to week one.
+- [workflow/HANDOVER.md](workflow/HANDOVER.md): how the workflow moves to another agent without a port.
+- [workflow/SELUNE-VS-HARBOR.md](workflow/SELUNE-VS-HARBOR.md): which mechanisms port to TypeScript.
+- [workflow/LESSONS.md](workflow/LESSONS.md): measured mistakes and the rules they produced.
+- [research/2026-12-01-ai-software-factories/REPORT.md](research/2026-12-01-ai-software-factories/REPORT.md): the evidence base.
+
+## Optional
+
+- `fetch.ts`: fetch pages to readable text, no dependencies.
+- `research/2026-12-01-ai-software-factories/raw/`: 37 fetched sources, text only.

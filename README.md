@@ -1,93 +1,134 @@
 # harbor
 
-A workflow for building software with agents — greenfield or brownfield — that can be handed to **any** agent,
-session, or cron entry and produce the same behaviour.
+Gate before loop. The loop never merges.
 
-Not a framework. Not a plugin. One contract (`AGENTS.md`), one gate (`workflow/src/verify.ts`), one queue
-(`tasks/*.md`), and the evidence for why it is shaped that way.
+**This file is written for an agent first.** It is the operating manual. Humans: the last section is yours.
+
+Machine index: [llms.txt](llms.txt). Contract: [AGENTS.md](AGENTS.md). External deps: [POINTERS.md](POINTERS.md).
 
 ---
 
-## The one idea
+## 0. Agent protocol — read in this order
 
-**Generation is cheap; verification is the constraint.** Every rule here follows from that. The workflow exists
-to buy as much agent work as you can *cheaply and reliably verify* — and not one inch more.
+1. `AGENTS.md` — modes, five invariants, prohibitions.
+2. `POINTERS.md` — external skills and tools: required, optional, or replaced.
+3. `cat .harbor/mode` — `greenfield` | `continue` | `rescue`. Absent? Ask once, then write it.
+4. `harbor slices` — the queue.
+5. `harbor doctor --repo <path>` — **before you work.** Exit 1 = not armed; report the failing check, do not proceed.
+6. `harbor gate <recipe>` — **before you change anything**, so you know what green looked like when you started.
 
-Corollary: **the gate comes before the loop.** A scheduled agent with no verifier is a machine that manufactures
-review work.
+## 1. Hard constraints
 
-## Modes
+| Constraint | Enforced by |
+|---|---|
+| Never push to `main`/`master`, force-push, merge, publish, or deploy | `AGENTS.md` + your repo's deny hook |
+| Never edit `AGENTS.md`, `POINTERS.md`, a recipe, or a `protect` path | held-out guard — the gate fails |
+| Never weaken a test to make a gate pass | `protect` (typically `tests/held-out/`) |
+| Never report a slice done without a recorded verdict | evidence file + its `digest` |
+| One slice, one worktree, one branch | invariant 3 |
 
-| Mode | For | First move |
-|---|---|---|
-| `greenfield` | a new app | Day 0: skeleton + red test + frozen recipe (`AGENTS.md` §3) |
-| `continue` | an existing repo | reclaim worktrees → name the canonical tree → freeze the gate (§4) |
-| `rescue` | "this repo is a mess" | prune orphan worktrees first; 58 loose trees is a measured number from a real repo |
+When a gate fails, fix the code. Never the gate, the recipe, or the test.
 
-## Quickstart
+## 2. Commands and exit codes
 
 ```bash
-export PATH="$HOME/.bun/bin:$PATH"
+export PATH="$HOME/.bun/bin:$PATH"     # bun lives here; cron has no profile
 
-harbor help                                              # the CLI (bun link puts it on PATH)
-harbor gate wild-west-client                             # run a gate
-harbor gate wild-west-client --pr                        # evidence block for a PR body
-harbor doctor --repo <path>                              # is this repo armed?
-harbor slices                                            # what is queued
-harbor new 07-thing "Thing that must happen"             # slice from the template
-harbor lesson "what happened; what it cost; the rule"    # append to LESSONS.md
-
-bun test && bunx tsc --noEmit                            # tests for the tooling
+harbor gate <recipe> [--pr] [--json]   # 0 pass · 1 fail · 2 usage
+harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
+harbor slices                          # 0
+harbor new <slug> "<title>"            # 0 created · 1 exists
+harbor lesson "<what happened; cost; rule>"
 ```
 
-Without `bun link`, prefix everything with `bun workflow/src/cli.ts`.
+`--json` = full verdict object. `--pr` = ready-to-paste PR block. Every run writes
+`.harbor/evidence/<ISO>-<recipe>-<digest>.json`, where `digest` is `sha256` over the record body — edit the file
+and the digest in its name no longer matches.
 
-**`harbor doctor` is the reason the CLI exists.** It is the executable half of `POINTERS.md`: it checks that the
-gate is defined, that it has actually run recently and passed, that the repo-specific skills are present, and
-that the **deny hook** exists. Exit 1 means *do not arm the loop*, and it says which dependency is missing.
+## 3. Recipe schema — the gate is a JSON file
 
-A **recipe** is the gate: a JSON file, an ordered list of commands, an exit code, and a recorded verdict.
-Anything a stranger can rerun is a gate. Anything else is a claim.
+```json
+{
+  "name": "my-repo",
+  "repo": "/abs/path",
+  "base": "main",
+  "protect": ["tests/held-out/", "obligations/"],
+  "notes": "why these steps, with measured timings",
+  "steps": [
+    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
+    { "id": "test",      "cmd": "bun test",          "timeoutSec": 600 }
+  ]
+}
+```
 
-## Layout
+| Field | Semantics |
+|---|---|
+| `base` | ref the guard diffs against (default `main`) |
+| `protect` | path prefixes. **If any changed or untracked file matches, the gate fails before any command runs** |
+| `steps[].required` | default `true`; `false` = advisory |
+| `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
+
+**Step status vocabulary:** `passed` · `failed` · `timeout` · `tool-error`.
+`tool-error` (exit 127, command not found) is a missing dependency, **not** a failing test. One is your code, the
+other is your environment.
+
+**One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
+pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.
+
+## 4. File contracts — who may write what
+
+| Path | Written by | Notes |
+|---|---|---|
+| `AGENTS.md`, `POINTERS.md` | human only | approval-gated in most harnesses |
+| `workflow/recipes/*.json` | human only | a recipe defines what "done" means |
+| `workflow/src/**` | human, or a slice that says so | the tooling |
+| `tasks/*.md` | agent may create | one slice per file, from `workflow/templates/slice.md` |
+| `.harbor/` | tooling | mode, evidence, scratch — never hand-edit evidence |
+| `runs.jsonl` | tooling | ledger: verdict, tokens, cost, review outcome |
+
+## 5. Layout
 
 ```
-AGENTS.md              the contract — every agent reads this first
-POINTERS.md            external skills/tools: depend / adapt / reference / replace, and why
+AGENTS.md              contract — modes, invariants, prohibitions
+POINTERS.md            external deps: depend / adapt / reference / replace
+llms.txt               machine index
 workflow/
-  src/verify.ts        the gate — runnable today
-  src/run.ts           slice runner: intake → worktree → agent → gate → PR      (next)
-  src/intake.ts        queue reader that refuses bad work                       (next)
-  src/ledger.ts        runs.jsonl: verdict, tokens, cost, review outcome        (next)
+  src/verify.ts        the gate, including the held-out guard
+  src/doctor.ts        arming checks — executable half of POINTERS.md
+  src/cli.ts           `harbor` entry point
+  src/guard.test.ts    guard integration tests (real git repos)
   recipes/             one gate definition per repo
   templates/slice.md   slice brief — one slice, one branch, one PR
-  OPTIONS.md           the six factory families, mapped onto real tooling
-  RECOMMENDATION.md    why Mold A, and the acceptance criteria for the pilot
-  HANDOVER.md          how the workflow moves to another agent without a port
+  LESSONS.md           measured mistakes and the rules they produced
+  SELUNE-VS-HARBOR.md  which mechanisms port to TypeScript, which do not
+  OPTIONS.md           six factory families, mapped to real tooling
+  RECOMMENDATION.md    the chosen shape and its acceptance criteria
+  WALKTHROUGH.md       a new app, Day 0 to week one
+  HANDOVER.md          how the workflow moves to another agent
   CASE-wild-west.md    reconnaissance on the game repo
-  WALKTHROUGH.md       "we're building a new app" — start to finish
-research/              evidence base — 37 sources, cited by the design
-fetch.ts               page → readable text, no Python
-tasks/                 the queue (created per project)
+research/              evidence base — 37 sources the rules cite
+fetch.ts               page → readable text, no dependencies
+tasks/                 the queue
 ```
 
-## Conventions
+## 6. Definition of done for a slice
 
-1. **TypeScript + Bun.** Python only where a host system requires it (Hermes plugins are Python). Shell is
-   tolerated for one-off plumbing, not for anything this repo keeps.
-2. **`research/` is evidence.** Fetched sources in `raw/` are never edited; syntheses cite them.
-3. **`workflow/` is executable.** Config and code, not prose about config and code.
-4. **Every tool gets a test.** Silent parsing bugs are the failure mode; `bun test` is the guard.
+All four, never fewer:
 
-## The five invariants
+1. Branch `night/<NN-slug>` with commits as the work progressed — not one dump at the end.
+2. A gate verdict with `status: passed` and a recorded digest.
+3. A PR describing the verdict, diff size, tokens spent, and approaches rejected.
+4. **No merge.** A human merges.
 
-1. Gate before loop.
-2. The loop never merges.
-3. One slice, one worktree, one branch.
-4. Small slices — over ~400 lines or ~5 files means split it.
-5. A gate is evidence, not a claim.
+A slice that produced no PR is not a failure if it produced a question, a pushed branch, and a `needs-decision`
+label. A guess that costs a morning is worse than a question that costs a word.
 
-## Why it looks like this
+---
+
+## 7. For humans
+
+**The one idea:** generation is cheap, verification is the constraint. Everything here buys as much agent work as
+can be cheaply and reliably verified — and no more.
 
 Every rule traces to a measured result in `research/2026-12-01-ai-software-factories/REPORT.md`:
 
@@ -99,15 +140,15 @@ Every rule traces to a measured result in `research/2026-12-01-ai-software-facto
 - A fully automated factory ran four months with nobody reading code; the failure "required painstaking manual
   debugging to pinpoint."
 
-## Status
+Gates measured on real repos (2026-12-01):
 
-- **`verify.ts`** — working and tested (pass / fail / `--pr` / `--json`, evidence written to `.harbor/evidence/`).
-  Measured: `mirror-trader` gate = 567 tests, 0 fail, 28.5s.
-- **`run.ts`, `intake.ts`, `ledger.ts`** — not built. Next three files, and only worth writing once a gate exists
-  for the repo they will run against.
-- Pilot: `mirror-trader` (green gate). Case notes: `workflow/CASE-wild-west.md`. Handover: `workflow/HANDOVER.md`.
-- 2026-12-01: research complete, recommendation issued, gate implemented. Nothing scheduled yet.
+| Repo | Recipe | Time | Result |
+|---|---|---|---|
+| `mirror-trader` | `bun test` (567 tests) | 21–28s | passed |
+| `wild_west/client` | `tsc --noEmit` (warm) | 4.3s | passed |
+| `wild_west/client` | `+ vite build` (pre-merge) | ~525s | passed — too slow for a loop |
 
-## Naming
+**Status:** gate, guard, doctor, CLI, evidence, 14 tests working. `run.ts` / `intake.ts` / `ledger.ts` are not
+built — worth writing only once a repo has a gate that bites.
 
-`harbor`: where ships leave from and come back to be inspected. The gate is the inspection.
+**Naming:** `harbor` — where ships leave from and come back to be inspected. The gate is the inspection.
