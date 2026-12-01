@@ -1,9 +1,8 @@
 {
   "name": "wild-west-client",
   "repo": "/media/bakon/data/Dev/bakons/wild_west/client/.worktrees/play",
-  "notes": "Fast deterministic gate only: typecheck + bundle. WebGL smoke is deliberately NOT here — it needs a GPU and a live server, and a flaky gate inside a loop is worse than no gate. Run `bun run smoke:webgl` by hand before merging anything visual.",
+  "notes": "FAST gate for the loop — typecheck only. Measured 2026-12-01 on branch wt/play @834a568: tsc 15.6s. This is the gate every slice must pass. The bundle step is deliberately NOT here: `vite build` measured 509.7s (8.5 min, 45M dist, sourcemap:true, Babylon core), 33x the typecheck, and it would make the loop unusable. Full gate lives in wild-west-client-bundle.json (pre-merge/nightly). WebGL smoke stays manual: `bun run smoke:webgl`.",
   "steps": [
-    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 600 },
-    { "id": "bundle", "cmd": "bunx vite build", "timeoutSec": 900 }
+    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 }
   ]
 }
