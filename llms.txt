@@ -4,7 +4,7 @@
 
 ## Start here
 
-- [AGENTS.md](AGENTS.md): the contract. Modes (greenfield / continue / rescue), five invariants, prohibitions.
+- [AGENTS.md](AGENTS.md): the contract. Modes (greenfield / continue / rescue), six invariants, prohibitions.
 - [POINTERS.md](POINTERS.md): every external skill or tool, with a verdict (DEPEND / ADAPT / REFERENCE / REPLACE).
 - [README.md](README.md): agent protocol, command exit codes, recipe schema, file contracts.
 

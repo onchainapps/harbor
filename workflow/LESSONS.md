@@ -19,8 +19,8 @@ exactly the signature of a working tree, which is what a canonical tree is.
 responsible for ordering. Recovery exists, but relying on it is how a small cleanup becomes an afternoon of
 doubt.
 
-**Where it should live permanently.** `AGENTS.md` §4, step 1 — *pending Mike's approval, that file is
-approval-gated.*
+**Where it lives permanently.** `AGENTS.md` §4, steps 1–2 — landed 2026-12-01 with Mike's approval. The order
+in §4 is now *name the tree, then reclaim*, and it says why.
 
 ---
 

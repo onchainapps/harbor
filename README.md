@@ -10,7 +10,7 @@ Machine index: [llms.txt](llms.txt). Contract: [AGENTS.md](AGENTS.md). External 
 
 ## 0. Agent protocol — read in this order
 
-1. `AGENTS.md` — modes, five invariants, prohibitions.
+1. `AGENTS.md` — modes, six invariants, prohibitions.
 2. `POINTERS.md` — external skills and tools: required, optional, or replaced.
 3. `cat .harbor/mode` — `greenfield` | `continue` | `rescue`. Absent? Ask once, then write it.
 4. `harbor slices` — the queue.

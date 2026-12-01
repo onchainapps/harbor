@@ -13,10 +13,10 @@ Ask once, at the start, and write the answer to `.harbor/mode`:
 | Mode | Trigger | What you do |
 |---|---|---|
 | `greenfield` | "build a new X", empty repo | §3. Day 0 first. **No agent work until the gate exists.** |
-| `continue` | "keep building X", existing repo | §4. Reclaim, then gate, then slices. |
-| `rescue` | "this is a mess" | `hermes worktree prune`, then §4. |
+| `continue` | "keep building X", existing repo | §4. Name the tree, reclaim, gate, then slices. |
+| `rescue` | "this is a mess" | §4 first — **name the canonical tree**, then prune. Never the other way round. |
 
-## 2. The five invariants
+## 2. The six invariants
 
 These are not preferences. A run that violates one is void, even if the code works.
 
@@ -29,6 +29,9 @@ These are not preferences. A run that violates one is void, even if the code wor
    Oversized slices are the single most reliable predictor of an unreviewable PR.
 5. **The gate is evidence, not a claim.** "Tests pass" without a record of the command and its output is not a
    pass. Every verdict carries the command that produced it.
+6. **Held-out paths are not yours.** Where the recipe declares `protect`, any change to those paths fails the
+   gate before a single command runs. Never edit a held-out test, a recipe, or a policy file to make a gate
+   pass. If the gate blocks you, the code is wrong, not the gate.
 
 ## 3. Greenfield — Day 0 (human + agent, ~3 hours, no delegation)
 
@@ -44,13 +47,15 @@ You do not delegate the shape of a system. You build the skeleton, then the loop
 
 Done when: the gate runs green, one test is red for a known reason, and the queue has ≥3 slices.
 
-## 4. Continue — reclamation before continuation
+## 4. Continue — name the tree, then reclaim
 
-1. **Reclaim.** `hermes worktree list` (or `git worktree list`). Anything orphaned or merged gets pruned; dirty
-   trees get archived first. A workspace with 50 loose worktrees has no canonical tree, and that is how you
-   fix bugs on the wrong branch.
-2. **Name the canonical tree.** One path, one branch, written down in `POLICY.md`. If the repo cannot say which
-   checkout is "the product", stop and fix that first.
+1. **Name the canonical tree before you sweep.** One path, one branch, written down in `POLICY.md`. If the repo
+   cannot say which checkout is "the product", stop and fix that first — a sweep reaps idle trees that carry
+   unpushed commits, which is exactly what a working canonical tree looks like.
+2. **Then reclaim.** `hermes worktree list` (or `git worktree list`). Orphaned and merged trees get pruned;
+   dirty ones are archived to `refs/hermes/archive/<name>` first and restored with
+   `hermes worktree restore <name>`. Recovery works, and it still costs an afternoon of doubt. Learned on
+   `wild_west`: prune reaped `.worktrees/play`, the tree the repo calls the game.
 3. **Version what is not versioned.** Untracked directories containing code are unrevertable. Track them or
    declare them off-limits.
 4. **Freeze the gate** on the canonical tree.
