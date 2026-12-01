@@ -33,6 +33,7 @@ what stops an agent from weakening the test it is being graded by.
 
 ## Docs
 
+- [workflow/USAGE.md](workflow/USAGE.md): everything built, the CLI, recipe reference, and how to put it on another project.
 - [workflow/OPTIONS.md](workflow/OPTIONS.md): six ways people build agent factories, mapped to real tooling.
 - [workflow/RECOMMENDATION.md](workflow/RECOMMENDATION.md): the chosen shape and its acceptance criteria.
 - [workflow/WALKTHROUGH.md](workflow/WALKTHROUGH.md): a new app, Day 0 to week one.
