@@ -36,6 +36,10 @@ export PATH="$HOME/.bun/bin:$PATH"     # bun lives here; cron has no profile
 
 harbor gate <recipe> [--pr] [--json]   # 0 pass · 1 fail · 2 usage
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
+harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
+harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
+                                       # 0 gated · 1 stopped
+harbor ledger [report]                 # cost per accepted change
 harbor slices                          # 0
 harbor new <slug> "<title>"            # 0 created · 1 exists
 harbor lesson "<what happened; cost; rule>"

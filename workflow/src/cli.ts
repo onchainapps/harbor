@@ -37,6 +37,9 @@ function usage(): void {
 
   harbor gate [recipe] [--repo DIR] [--pr] [--json]
   harbor doctor --repo DIR [--json]
+  harbor intake [--json] [--tasks DIR] [--pick N]
+  harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
+  harbor ledger [report|append --json '<rec>']
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
@@ -60,6 +63,16 @@ async function main(): Promise<number> {
 
     case "doctor":
       return run("doctor.ts", rest);
+
+    case "intake":
+    case "queue":
+      return run("intake.ts", rest);
+
+    case "ledger":
+      return run("ledger.ts", rest);
+
+    case "run":
+      return run("run.ts", rest);
 
     case "slices": {
       if (!existsSync(TASKS)) {
@@ -97,7 +110,9 @@ async function main(): Promise<number> {
       }
       const body = (await Bun.file(TEMPLATE).text())
         .replace(/^# Slice NN — <title>/m, `# ${slug} — ${title}`)
-        .replace(/^# Slice NN .*/m, `# ${slug} — ${title}`);
+        .replace(/^# Slice NN .*/m, `# ${slug} — ${title}`)
+        .replace(/^\*\*Status:\*\*.*$/m, "**Status:** ready")
+        .replace(/^\*\*Size:\*\*.*$/m, "**Size:** S");
       await Bun.write(target, body);
       console.log(`created ${target}\n\nFill the Acceptance and Files sections. If you cannot, it is not a slice yet.`);
       return 0;

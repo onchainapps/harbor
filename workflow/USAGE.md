@@ -12,7 +12,11 @@ Reference sheet. Everything here is verified against the repo as of commit `2cbe
 |---|---|---|---|
 | `workflow/src/verify.ts` | 344 | **The gate.** Runs a recipe, enforces the held-out guard, writes content-addressed evidence | working, tested |
 | `workflow/src/doctor.ts` | 170 | **Arming check.** Gate defined? Ran recently? Skills present? Deny hook present? | working |
-| `workflow/src/cli.ts` | 138 | `harbor` entry point — dispatches gate/doctor/slices/new/lesson | working |
+| `workflow/src/cli.ts` | 138 | `harbor` entry point — dispatches gate/doctor/intake/run/ledger/slices/new/lesson | working |
+| `workflow/src/intake.ts` | 175 | **The queue refuses work.** Parses slices; rejects not-ready, XL, no acceptance, no file boundary, blocked deps — each with a reason | working, tested |
+| `workflow/src/run.ts` | 215 | **One slice end to end:** worktree → agent → gate → PR → ledger. `--dry-run` proves the plumbing without an agent | working, dry-run tested |
+| `workflow/src/ledger.ts` | 150 | **runs.jsonl + cost per accepted change** (failures included) | working, tested |
+| `workflow/src/queue.test.ts` | 120 | intake refusal + ledger accounting | 14 tests pass |
 | `workflow/src/guard.test.ts` | 109 | Integration tests for the guard, against real git repos | 5 tests pass |
 | `fetch.ts` | 226 | URL → readable text (research tool), regex HTML reducer, no bs4 | working, 9 tests |
 
@@ -100,6 +104,10 @@ harbor help
 | `harbor gate <recipe> --pr` | markdown block for a PR body: table + failing tail + evidence path | same |
 | `harbor doctor --repo <path>` | is this repo armed — gate exists, ran recently, skills present, deny hook present | 0 armed · 1 not armed |
 | `harbor doctor --repo <path> --json` | same, machine readable | same |
+| `harbor intake [--json] [--tasks DIR] [--pick N]` | which slice is eligible, and why everything else is not | 0 eligible · 1 none |
+| `harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--keep]` | one slice: worktree → agent → gate → PR → ledger | 0 gated · 1 stopped |
+| `harbor ledger [report]` | runs, pass/fail, merged/rejected, spend, **cost per accepted change** | 0 |
+| `harbor ledger append --json '<rec>'` | record a run (the runner does this automatically) | 0 · 2 bad JSON |
 | `harbor slices` | list `tasks/*.md`: status, size, title | 0 |
 | `harbor new <slug> "<title>"` | create `tasks/<slug>.md` from the template | 0 created · 1 exists |
 | `harbor lesson "<text>"` | append to `workflow/LESSONS.md` | 0 |
@@ -223,13 +231,16 @@ Recommendation: (1) when a second project is actually in flight, not before.
 
 | Missing | Consequence today |
 |---|---|
-| `run.ts` | harbor verifies; it does not schedule. The loop is still you + cron + a prompt |
-| `intake.ts` | no queue filtering — `tasks/*.md` is honour-system |
-| `ledger.ts` | no cost-per-accepted-change yet; evidence files exist but nothing aggregates them |
 | merge queue | correct: nothing to queue until a gate has vetoed something real |
-| per-repo task queues | see Path C |
+| per-repo task queues | `tasks/` is global to the harbor clone — see Path C |
+| token/cost capture | the runner records what it is given; nothing parses token usage from the agent yet, so `costUsd` is 0 until you feed it |
+| replay / typed edits | unnecessary at one slice per night; Selûne needs it because agents race on one branch |
+| bwrap sandboxing | a worktree isolates files, not syscalls |
 
-**The honest framing:** harbor is a *verification layer with a contract*. That is the expensive half and the
-half the evidence supports. The orchestration half is deliberately unbuilt until a gate has blocked something a
-human would have missed — because an orchestrator in front of a decorative gate is a machine for manufacturing
-review work.
+**Built and verified (2026-12-01):** `intake` refuses a real queue correctly (`0 eligible` with reasons per
+slice); `run --dry-run` took a throwaway repo through worktree → gate → ledger and removed the worktree on pass;
+a failing gate kept the worktree for inspection, opened no PR, exited 1, and wrote a `fail` row to the ledger.
+
+**The honest framing:** harbor is a *verification layer with a contract* plus a single-shot runner. The merge
+queue is deliberately unbuilt until a gate has blocked something a human would have missed — an orchestrator in
+front of a decorative gate is a machine for manufacturing review work.

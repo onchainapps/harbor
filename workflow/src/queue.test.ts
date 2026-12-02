@@ -1,0 +1,130 @@
+/**
+ * Unit tests for intake (queue refusal) and ledger (cost accounting).
+ * Run: bun test
+ */
+
+import { describe, expect, test } from "bun:test";
+import { judge, parseSlice, type Slice } from "./intake.ts";
+import { summarise, type RunRecord } from "./ledger.ts";
+
+const sliceText = (over: Partial<Record<"status" | "size" | "depends" | "acceptance" | "files", string>> = {}) =>
+  `# 07 — do the thing
+
+**Status:** ${over.status ?? "ready"}
+**Size:** ${over.size ?? "S"}
+**Depends on:** ${over.depends ?? "none"}
+
+## Task
+
+Something observable.
+
+## Acceptance
+
+${over.acceptance ?? "1. `bun test` exits 0.\n2. `tests/thing.test.ts` has a test that fails before and passes after."}
+
+## Files
+
+${over.files ?? "- **May create/modify:** `src/thing.ts`, `tests/thing.test.ts`\n- **Must not touch:** `package.json`"}
+`;
+
+const parse = (text: string, file = "07-thing.md") => parseSlice(file, text);
+
+describe("intake parsing", () => {
+  test("reads status, size and dependencies", () => {
+    const s = parse(sliceText({ status: "ready", size: "M" }));
+    expect(s.status).toBe("ready");
+    expect(s.size).toBe("M");
+    expect(s.dependsOn).toEqual([]);
+  });
+
+  test("extracts After #NN dependencies", () => {
+    const s = parse(sliceText({ depends: "After #03" }));
+    expect(s.dependsOn).toEqual(["03"]);
+  });
+
+  test("treats the template scaffold as no acceptance criteria", () => {
+    const template = `# Slice NN — <title>
+
+## Acceptance
+
+Mechanical, reproducible criteria only.
+
+## Files
+
+- **May create/modify:** \`src/…\`, \`tests/…\`
+`;
+    const s = parse(template, "01-x.md");
+    expect(s.hasAcceptance).toBe(false);
+  });
+});
+
+describe("intake refusal", () => {
+  const eta = (s: Slice) => judge(s, [s]);
+
+  test("accepts a ready, small, bounded slice", () => {
+    expect(eta(parse(sliceText())).eligible).toBe(true);
+  });
+
+  test("refuses anything not ready", () => {
+    expect(eta(parse(sliceText({ status: "claimed" }))).eligible).toBe(false);
+  });
+
+  test("refuses XL", () => {
+    const v = eta(parse(sliceText({ size: "XL" })));
+    expect(v.eligible).toBe(false);
+    expect(v.reason).toContain("split");
+  });
+
+  test("refuses a slice with no acceptance criteria", () => {
+    expect(eta(parse(sliceText({ acceptance: "> TBD" }))).eligible).toBe(false);
+  });
+
+  test("refuses a slice with no file boundary", () => {
+    expect(eta(parse(sliceText({ files: "> unknown" }))).eligible).toBe(false);
+  });
+
+  test("blocks on an unfinished dependency", () => {
+    const parent = parse(sliceText({ status: "ready" }), "03-parent.md");
+    parent.slug = "03-parent";
+    const child = parse(sliceText({ depends: "After #03" }), "07-child.md");
+    const v = judge(child, [parent, child]);
+    expect(v.eligible).toBe(false);
+    expect(v.reason).toContain("blocked by #03");
+  });
+
+  test("unblocks once the dependency is done", () => {
+    const parent = parse(sliceText({ status: "done" }), "03-parent.md");
+    const child = parse(sliceText({ depends: "After #03" }), "07-child.md");
+    expect(judge(child, [parent, child]).eligible).toBe(true);
+  });
+
+  test("blocks on a dependency that does not exist", () => {
+    const child = parse(sliceText({ depends: "After #99" }), "07-child.md");
+    expect(judge(child, [child]).reason).toContain("does not exist");
+  });
+});
+
+describe("ledger", () => {
+  const rec = (over: Partial<RunRecord>): RunRecord => ({ slice: "x", verdict: "pass", ...over });
+
+  test("cost per accepted change counts failures and retries", () => {
+    const rows: RunRecord[] = [
+      rec({ costUsd: 1.0, review: "merged" }),
+      rec({ costUsd: 2.0, verdict: "fail", review: "rejected" }),
+      rec({ costUsd: 3.0, review: "merged" }),
+    ];
+    const s = summarise(rows);
+    expect(s.merged).toBe(2);
+    expect(s.rejected).toBe(1);
+    // 6 dollars total, 2 accepted changes — failures are not free
+    expect(s.costPerAcceptedChange).toBeCloseTo(3.0);
+  });
+
+  test("returns null when nothing merged", () => {
+    expect(summarise([rec({ costUsd: 5, review: "rejected" })]).costPerAcceptedChange).toBeNull();
+  });
+
+  test("empty ledger is not an error", () => {
+    expect(summarise([]).runs).toBe(0);
+  });
+});
