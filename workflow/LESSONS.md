@@ -169,3 +169,11 @@ harbor or the game?* The repo could not answer it.
 **The rule.** A run assigns identity: `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` = profile (`wildw_client
 @agent.local`), and the runner's own tidying commits are authored `harbor-runner`. Attribution is not politeness;
 it is the only way to audit which parts of a codebase no human has read yet. Shipped in `513c685`.
+
+**Follow-up, 2026-12-02 — env was not enough.** A live unattended cycle produced commits authored by the repo's
+own `user.name` (`t`), while a stubbed agent in the same harness was attributed correctly. Environment variables
+are inherited by whoever spawns git, and an agent may spawn it through something that does not pass them on. The
+identity is now also written to the **worktree's own config** (`extensions.worktreeConfig` + `git config
+--worktree`), which survives env sanitisation and leaves the repo's shared config untouched. Verified with a stub
+that strips `GIT_AUTHOR_*` / `GIT_COMMITTER_*` before committing: the commit still reads
+`wildw_client <wildw_client@agent.local>`, and the repo's `user.name` is still the operator's.

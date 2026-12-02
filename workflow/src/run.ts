@@ -289,7 +289,15 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  // 2b. a worktree is born empty: no node_modules, no .env, no installed deps — and no .hermes, which is
+  // 2b. Attribution, per worktree. Env alone is not enough: a live agent run produced commits authored by the
+  // repo's own `user.name`, which defeats the whole point of knowing which commits no human has read. Setting it
+  // in the worktree's own config survives env sanitisation and overrides the repo config without touching it.
+  const agentName = o.profile || "harbor-agent";
+  await sh(o.repo, ["git", "config", "extensions.worktreeConfig", "true"]);
+  await sh(wt, ["git", "config", "--worktree", "user.name", agentName]);
+  await sh(wt, ["git", "config", "--worktree", "user.email", `${agentName}@agent.local`]);
+
+  // 2c. a worktree is born empty: no node_modules, no .env, no installed deps — and no .hermes, which is
   //     where the repo's skills and deny hook live. Bootstrap it, or the gate fails for a reason that has
   //     nothing to do with the agent's work.
   if (bootstrap.length) {
@@ -355,9 +363,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     const usagePath = join(ROOT, ".harbor", `usage-${slug}.json`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
     cmd.push("--usage-file", usagePath);
-    // Attribution. Every commit in this repo was authored by the same OS user, so `git log` could not tell an
-    // agent's work from the operator's. Give the agent its own identity for the duration of the run.
-    const agentName = o.profile || "harbor-agent";
+    // Attribution. Env for this process tree, worktree config for anything that ignores env (see 2b).
     const agentEnv = {
       GIT_AUTHOR_NAME: agentName,
       GIT_AUTHOR_EMAIL: `${agentName}@agent.local`,

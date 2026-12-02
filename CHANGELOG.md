@@ -11,6 +11,24 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.9.1] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Fixed
+
+- **Attribution did not survive a live run.** A stubbed agent was authored correctly (`wildw_client
+  <wildw_client@agent.local>`) while a live unattended cycle produced commits authored by the repo's own
+  `user.name`. Environment variables only reach git if whoever spawns it passes them on. The identity is now also
+  written to the **worktree's own config** (`extensions.worktreeConfig` + `git config --worktree`), so it holds
+  regardless of env handling and without touching the repo's shared config.
+
+Verified with a stub that strips `GIT_AUTHOR_*` and `GIT_COMMITTER_*` before committing: the commit still reads
+`wildw_client <wildw_client@agent.local>`, and the repo's own `user.name` is unchanged.
+
+Why it matters: attribution is how you audit which commits no human has read. A ledger that says "the agent did it"
+while git says "the operator did it" makes that audit worthless.
+
 ## [0.9.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
