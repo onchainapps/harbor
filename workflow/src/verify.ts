@@ -42,6 +42,8 @@ interface Recipe {
    * it after creating the worktree, because a worktree is born without node_modules (LESSONS L4).
    */
   bootstrap?: string[];
+  /** Skills the agent must load for this repo's slices (passed through to the harness). */
+  skills?: string[];
   steps: Step[];
 }
 

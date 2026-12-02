@@ -122,11 +122,13 @@ async function main(): Promise<number> {
 
   // 0b. the recipe: name (workflow/recipes/<name>.json) or path. bootstrap runs in a fresh worktree.
   let bootstrap: string[] = [];
+  let skills: string[] = [];
   if (o.recipe) {
     const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
     if (existsSync(rp)) {
-      const r = (await Bun.file(rp).json()) as { bootstrap?: string[] };
+      const r = (await Bun.file(rp).json()) as { bootstrap?: string[]; skills?: string[] };
       bootstrap = r.bootstrap ?? [];
+      skills = r.skills ?? [];
     } else {
       console.warn(`! recipe not found at ${rp} — the gate will run with no recipe`);
     }
@@ -175,9 +177,10 @@ async function main(): Promise<number> {
   if (o.dryRun) {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
-    console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}`);
+    console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${skills.length ? ` skills ${skills.join(",")}` : ""}`);
     const cmd = ["hermes", "-z", prompt, "--in", wt];
     if (o.profile) cmd.push("-p", o.profile);
+    if (skills.length) cmd.push("--skills", skills.join(","));
     agentOk = (await sh(wt, cmd)) === 0;
     if (!agentOk) console.log("! agent exited non-zero — continuing to the gate, the code may still be good");
   }
