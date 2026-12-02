@@ -11,6 +11,18 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.6.1] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Fixed
+
+- **`doctor` read NOT ARMED whenever the last gate run had failed.** One bad branch made a healthy repo look
+  disarmed. Arming now means "the gate can pass": it looks for the newest *pass* inside the window and only warns
+  that a later attempt failed.
+- **`run --dry-run` left its worktree behind when the gate failed.** Rehearsals accumulated orphan trees — the
+  exact problem harbor exists to prevent. A dry run now always cleans up, pass or fail.
+
 ## [0.6.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`. Recipes are unchanged
