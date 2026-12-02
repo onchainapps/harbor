@@ -11,6 +11,23 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.5.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor queue migrate --repo DIR [--from DIR] [--dry-run] [--force]`** — moves an existing queue into the repo
+  that owns it. Refuses a non-git destination ("a queue outside version control is not a queue"), refuses to
+  clobber a same-named slice unless `--force`, and prints the two follow-up commands.
+
+Needed because 0.3.0 introduced per-repo queues but left every existing queue in the wrong place. Moving them by
+hand invites exactly the duplicate-slice mistake the feature exists to prevent.
+
+### Changed
+
+- `harbor queue` (bare) still lists the queue; `harbor queue migrate` moves it.
+
 ## [0.4.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

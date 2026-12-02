@@ -79,8 +79,11 @@ async function main(): Promise<number> {
       return run("status.ts", rest);
 
     case "intake":
-    case "queue":
       return run("intake.ts", rest);
+
+    case "queue":
+      // `harbor queue migrate` moves a queue; bare `harbor queue` lists it.
+      return rest[0] === "migrate" ? run("queue.ts", rest) : run("intake.ts", rest);
 
     case "ledger":
       return run("ledger.ts", rest);
