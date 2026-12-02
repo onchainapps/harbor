@@ -13,14 +13,15 @@ repos. Four slices have been through it; three are merged.
 | | |
 |---|---|
 | repo | https://github.com/onchainapps/harbor (private) |
-| HEAD | `0d17ee6` · 26 commits · clean · main == origin/main |
-| code | 2,022 lines TypeScript, ~330 of them tests · zero runtime dependencies |
-| docs | 15 files + an installable skill (`skills/devops/harbor`) |
-| tests | 28 pass, 0 fail (9 fetch · 5 guard · 14 queue) |
-| recipes | 4 — `mirror-trader`, `wild-west-client`, `wild-west-boot`, `wild-west-client-bundle` |
-| evidence | 134 verdict records |
-| ledger | 11 runs · 6 passed · 5 failed · 1 merged · $0.02 spend · **cost/accepted $0.02** |
-| open issues | 0 (#1 fixed in `e409552`, closed) |
+| HEAD | `463cf88` · 37 commits · six tagged releases (v0.2.0 → v0.6.1) |
+| code | 2,922 lines TypeScript across 14 source files · zero runtime dependencies |
+| docs | 16 files + an installable skill (`skills/devops/harbor`) + CHANGELOG |
+| tests | 39 pass, 0 fail (9 fetch · 5 guard · 14 queue · 8 recipe · 3 ledger/locate) |
+| commands | gate · status · doctor · init · intake · slices · new · run · merge · recipe · queue migrate · ledger · skill · version · upgrade · lesson |
+| recipes | 4, three of them one `extends` chain (`wild-west-boot` and `-bundle` inherit `wild-west-client`) |
+| evidence | 236 verdict records |
+| ledger | 24 runs · 12 passed · 12 failed · 6 merged · $0.03 spend |
+| open issues | 0 |
 
 ## 2. What actually works (each verified, with the command that proves it)
 
@@ -67,16 +68,13 @@ That means `smoke` can now become the middle gate tier: **typecheck 4.3s → boo
 
 | Gap | Consequence |
 |---|---|
-| ~~`--reuse`~~ | built — resumes an existing `night/*` branch |
-| ~~token capture~~ | built — `--usage-file` → ledger rows carry tokens + cost |
-| ~~gate ≠ acceptance~~ | built — `## Gate` steps run inside the gate (L8); it caught a failing coverage test the old gate called green |
-| ~~`run` ignores `doctor`~~ | built — runs the arming check; `--strict` refuses on unarmed |
-| **Per-slice `## Gate` parser** | markdown backticks once produced the id `-types`; fixed, but the parser is still line-based |
-| Merge queue | not built, deliberately: nothing to queue until a gate vetoes something real |
-| Per-repo task queues | `tasks/` is global to the clone |
-| bwrap sandboxing | worktrees isolate files, not syscalls |
-| Replay / typed edits | unnecessary at one slice per night |
-| `client/` still drifts | the leftover checkout carries 3 commits from the wrong-tree run and pre-existing dirty files; `client/.hermes` is still untracked |
+| ~~recipe duplication~~ | built — `extends` + `primary`; three wild-west recipes are now one base and two children |
+| ~~merge queue~~ | built — `harbor merge` gates the merged result and stops at the first failure |
+| ~~sandboxing~~ | built — `sandbox: "bwrap"`, verified blocking writes outside the worktree while keeping network |
+| ~~`--json` everywhere~~ | built for gate · status · slices · intake · doctor · run |
+| Per-machine queue config | `tasks/` lives in the repo now, but a repo with an unusual layout still needs `--tasks` |
+| Typed replay / read-set | still unnecessary at one slice per night |
+| Fleet concurrency | `run` is one slice at a time by design; `--max` exists only on `merge` |
 
 ## 5. The lessons, as code
 
