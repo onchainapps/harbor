@@ -1,0 +1,159 @@
+#!/usr/bin/env bun
+/**
+ * recipe.ts — one place that knows how to load a recipe, including `extends`.
+ *
+ * Before this, verify / doctor / status / run each parsed recipe JSON their own way. Three parsers is three
+ * opinions about what a recipe is, and the day they disagree the gate and the doctor disagree with it.
+ *
+ * Inheritance rule, deliberately dumb: **arrays replace, they never merge.** A child that sets `steps` gets
+ * exactly its own steps; a child that sets nothing inherits the parent's. Merging arrays by index is how you get
+ * a gate whose steps depend on file order.
+ *
+ * Usage (as a CLI):
+ *   bun workflow/src/recipe.ts show <name|path>     # print the resolved recipe
+ *   bun workflow/src/recipe.ts list                 # every recipe, with repo + primary flag
+ */
+
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+
+const HERE = dirname(new URL(import.meta.url).pathname);
+export const ROOT = resolve(HERE, "../..");
+export const RECIPES_DIR = join(ROOT, "workflow/recipes");
+
+export interface Step {
+  id: string;
+  cmd: string;
+  timeoutSec?: number;
+  required?: boolean;
+}
+
+export interface Recipe {
+  name: string;
+  repo?: string;
+  notes?: string;
+  /** Ref the guard diffs against. Default: auto-detect main → master → origin/HEAD. */
+  base?: string;
+  /** Path prefixes a change may not touch. Checked before any step runs. */
+  protect?: string[];
+  /** Environment prep for a fresh worktree (run.ts only; verify.ts ignores it). */
+  bootstrap?: string[];
+  /** Skills the agent must load (run.ts only). */
+  skills?: string[];
+  /** The gate the loop should use by default for this repo. Beats the "shortest name" heuristic. */
+  primary?: boolean;
+  /** Another recipe (name or path) to inherit from. Arrays in this file replace the parent's. */
+  extends?: string;
+  /**
+   * Run each step inside bubblewrap: read-only root, the repo bind-mounted writable, private /tmp, pid namespace.
+   * Opt-in, because it costs startup time and needs `bwrap` on the machine. `npm`/`bun install` still works
+   * (network is not unshared) — the point is that a step cannot write outside its worktree.
+   */
+  sandbox?: "none" | "bwrap";
+  steps: Step[];
+}
+
+function candidates(ref: string, near?: string): string[] {
+  const list: string[] = [];
+  if (isAbsolute(ref)) list.push(ref);
+  else {
+    if (near) list.push(join(near, `${ref}.json`), join(near, ref));
+    list.push(join(RECIPES_DIR, `${ref}.json`), join(RECIPES_DIR, ref), resolve(ref));
+  }
+  return list;
+}
+
+/** Load a recipe, resolving `extends` chains. Throws with a readable message on anything malformed. */
+export async function loadRecipe(ref: string, depth = 0, near?: string): Promise<Recipe> {
+  if (depth > 5) throw new Error(`extends chain deeper than 5 — probable cycle at '${ref}'`);
+
+  const path = candidates(ref, near).find((p) => existsSync(p));
+  if (!path) throw new Error(`recipe not found: ${ref} (looked in ${RECIPES_DIR})`);
+
+  const raw = (await Bun.file(path).json()) as Recipe;
+  if (!raw.name) throw new Error(`recipe has no name: ${path}`);
+
+  let merged: Recipe = raw;
+  if (raw.extends) {
+    // A bare `extends: "base"` means "the sibling next to me", then the shared recipes dir.
+    const parent = await loadRecipe(raw.extends, depth + 1, dirname(path));
+    merged = {
+      ...parent,
+      ...raw,
+      // Arrays replace. Explicit, documented, and the only rule that survives contact with a tired operator.
+      steps: raw.steps?.length ? raw.steps : parent.steps,
+      protect: raw.protect ?? parent.protect,
+      bootstrap: raw.bootstrap ?? parent.bootstrap,
+      skills: raw.skills ?? parent.skills,
+      base: raw.base ?? parent.base,
+      repo: raw.repo ?? parent.repo,
+      sandbox: raw.sandbox ?? parent.sandbox,
+      // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,
+      // not of a family. Inheriting it made every child tie with its parent and fall back to name length.
+      primary: raw.primary === true,
+      name: raw.name,
+    };
+  }
+
+  if (!merged.steps?.length) throw new Error(`recipe '${merged.name}' has no steps — a gate must say pass or fail`);
+  for (const s of merged.steps) {
+    if (!s.id || !s.cmd) throw new Error(`recipe '${merged.name}' has a step without id/cmd: ${JSON.stringify(s)}`);
+  }
+  return merged;
+}
+
+/** All recipes on disk, unresolved (only the cheap fields), for scanning. */
+export async function listRecipes(): Promise<{ file: string; name: string; repo?: string; extends?: string; primary: boolean }[]> {
+  if (!existsSync(RECIPES_DIR)) return [];
+  const out: { file: string; name: string; repo?: string; extends?: string; primary: boolean }[] = [];
+  for (const f of readdirSync(RECIPES_DIR).filter((f) => f.endsWith(".json")).sort()) {
+    try {
+      const r = (await Bun.file(join(RECIPES_DIR, f)).json()) as Recipe;
+      out.push({ file: f, name: r.name ?? f.replace(/\.json$/, ""), repo: r.repo, extends: r.extends, primary: r.primary === true });
+    } catch {
+      out.push({ file: f, name: f.replace(/\.json$/, ""), primary: false });
+    }
+  }
+  return out;
+}
+
+/** The gate the loop should use for a repo: `primary: true` wins, else the shortest name (repo before repo-boot). */
+export async function pickGate(repo: string): Promise<string | null> {
+  const resolved: Recipe[] = [];
+  for (const entry of await listRecipes()) {
+    try {
+      const r = await loadRecipe(entry.file.replace(/\.json$/, ""));
+      if (r.repo && resolve(r.repo) === resolve(repo)) resolved.push(r);
+    } catch {
+      /* a broken recipe should not hide the working ones */
+    }
+  }
+  if (!resolved.length) return null;
+  resolved.sort((a, b) => Number(b.primary === true) - Number(a.primary === true) || a.name.length - b.name.length);
+  return resolved[0]!.name;
+}
+
+/* ------------------------------------------------------------------- CLI */
+
+if (import.meta.main) {
+  const [cmd, ref] = Bun.argv.slice(2);
+  if (cmd === "list") {
+    for (const r of await listRecipes()) {
+      console.log(
+        `${r.name.padEnd(26)} ${r.primary ? "primary" : "       "} ${r.extends ? `extends ${r.extends}` : ""} ${r.repo ?? ""}`,
+      );
+    }
+    process.exit(0);
+  }
+  if (cmd === "show" && ref) {
+    try {
+      console.log(JSON.stringify(await loadRecipe(ref), null, 2));
+      process.exit(0);
+    } catch (err) {
+      console.error(`recipe: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(1);
+    }
+  }
+  console.error("usage: bun workflow/src/recipe.ts list | show <name|path>");
+  process.exit(2);
+}

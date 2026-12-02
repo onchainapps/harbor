@@ -17,35 +17,8 @@
 
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
-
-interface Step {
-  id: string;
-  cmd: string;
-  timeoutSec?: number;
-  required?: boolean; // default true
-}
-
-interface Recipe {
-  name: string;
-  repo?: string;
-  notes?: string;
-  /** Ref the guard diffs against. Default "main". */
-  base?: string;
-  /**
-   * Held-out paths. A change touching any of these fails the gate before any command runs.
-   * This is the mechanism that stops an agent weakening the test it is being graded by.
-   */
-  protect?: string[];
-  /**
-   * Environment prep for a FRESH worktree. Not part of the gate: verify.ts ignores this key; run.ts executes
-   * it after creating the worktree, because a worktree is born without node_modules (LESSONS L4).
-   */
-  bootstrap?: string[];
-  /** Skills the agent must load for this repo's slices (passed through to the harness). */
-  skills?: string[];
-  steps: Step[];
-}
+import { dirname, join, resolve } from "node:path";
+import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
 
 interface StepResult {
   id: string;
@@ -100,24 +73,34 @@ function parseArgs(argv: string[]) {
   return out;
 }
 
-async function loadRecipe(ref: string): Promise<Recipe> {
-  const candidates = isAbsolute(ref)
-    ? [ref]
-    : [join(RECIPES_DIR, `${ref}.json`), join(RECIPES_DIR, ref), resolve(ref)];
-  const path = candidates.find((p) => existsSync(p));
-  if (!path) usage(`recipe not found: ${ref} (looked in ${RECIPES_DIR})`);
-
-  const recipe = (await Bun.file(path!).json()) as Recipe;
-  if (!recipe.steps?.length) usage(`recipe has no steps: ${path}`);
-  for (const s of recipe.steps) {
-    if (!s.id || !s.cmd) usage(`recipe step needs id and cmd: ${JSON.stringify(s)}`);
+async function loadRecipeForGate(ref: string): Promise<Recipe> {
+  try {
+    return await loadRecipeShared(ref);
+  } catch (err) {
+    usage(err instanceof Error ? err.message : String(err));
   }
-  return recipe;
 }
 
-async function runStep(repo: string, step: Step): Promise<StepResult> {
+async function runStep(repo: string, step: Step, sandbox: "none" | "bwrap" = "none"): Promise<StepResult> {
   const started = performance.now();
-  const proc = Bun.spawn(["bash", "-c", step.cmd], {
+  // bwrap: read-only root, the worktree writable, private /tmp, own pid namespace, dies with the parent.
+  // Network is deliberately NOT unshared — `bun install` has to reach the registry.
+  const argv =
+    sandbox === "bwrap"
+      ? [
+          "bwrap",
+          "--ro-bind", "/", "/",
+          "--dev", "/dev",
+          "--proc", "/proc",
+          "--tmpfs", "/tmp",
+          "--bind", repo, repo,
+          "--die-with-parent",
+          "--unshare-pid",
+          "--chdir", repo,
+          "bash", "-c", step.cmd,
+        ]
+      : ["bash", "-c", step.cmd];
+  const proc = Bun.spawn(argv, {
     cwd: repo,
     stdout: "pipe",
     stderr: "pipe",
@@ -251,7 +234,11 @@ async function runGuard(repo: string, protect: string[], base: string): Promise<
 }
 
 const args = parseArgs(Bun.argv.slice(2));
-const recipe = await loadRecipe(args.recipe);
+const recipe = await loadRecipeForGate(args.recipe);
+
+if (recipe.sandbox === "bwrap" && !Bun.which("bwrap")) {
+  usage(`recipe '${recipe.name}' asks for bwrap but it is not on PATH — install bubblewrap or set sandbox: "none"`);
+}
 const repo = resolve(args.repo || recipe.repo || process.cwd());
 
 if (!existsSync(repo)) usage(`repo does not exist: ${repo}`);
@@ -279,7 +266,7 @@ if (recipe.protect?.length) {
 
 for (const step of failedOn ? [] : recipe.steps) {
   if (!args.json) console.error(`→ ${step.id}: ${step.cmd}`);
-  const r = await runStep(repo, step);
+  const r = await runStep(repo, step, recipe.sandbox ?? "none");
   results.push(r);
 
   const required = step.required !== false;

@@ -43,6 +43,7 @@ function usage(): void {
 
   harbor gate [recipe] [--repo DIR] [--pr] [--json]
   harbor status [--repo DIR] [--profile NAME] [--json]
+  harbor recipe list | show <name>
   harbor init --repo DIR [--name slug] [--dry-run]
   harbor doctor --repo DIR [--json]
   harbor intake [--json] [--tasks DIR] [--pick N]
@@ -78,6 +79,9 @@ async function main(): Promise<number> {
     case "status":
       return run("status.ts", rest);
 
+    case "recipe":
+      return run("recipe.ts", rest);
+
     case "intake":
       return run("intake.ts", rest);
 
@@ -90,6 +94,9 @@ async function main(): Promise<number> {
 
     case "run":
       return run("run.ts", rest);
+
+    case "merge":
+      return run("merge.ts", rest);
 
     case "init":
       return run("init.ts", rest);

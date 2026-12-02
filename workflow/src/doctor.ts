@@ -10,6 +10,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { listRecipes, pickGate } from "./recipe.ts";
 
 type Level = "ok" | "warn" | "fail";
 
@@ -61,36 +62,19 @@ if (!existsSync(repo)) {
 
 /* --- recipes: the gate must be defined and named for this repo --- */
 
-let recipeCount = 0;
-let repoRecipes: string[] = [];
-let repoRecipePath = "";
-try {
-  const glob = new Bun.Glob("*.json");
-  for await (const f of glob.scan(RECIPES)) {
-    recipeCount++;
-    const p = join(RECIPES, f);
-    try {
-      const r = (await Bun.file(p).json()) as { repo?: string; steps?: unknown[] };
-      if (r.repo && resolve(r.repo) === repo) repoRecipes.push(f.replace(/\.json$/, ""));
-      if (!r.steps?.length) add(`recipe:${f}`, "warn", "has no steps");
-    } catch {
-      add(`recipe:${f}`, "fail", "is not valid JSON");
-    }
-  }
-} catch {
-  add("recipes", "fail", `no recipes directory at ${RECIPES}`);
-}
-// A repo may have several gates (fast loop gate + slow pre-merge gate). The shortest name is the fast one:
-// `repo` before `repo-bundle`. That is a convention, so it is written down here rather than guessed.
-repoRecipes.sort((a, b) => a.length - b.length || a.localeCompare(b));
-const repoRecipe = repoRecipes[0] ?? null;
-if (repoRecipe) repoRecipePath = join(RECIPES, `${repoRecipe}.json`);
+// One loader for every consumer (verify / doctor / status / run), including `extends` chains. A `primary: true`
+// recipe wins over the shortest-name convention; see recipe.ts.
+const recipes = await listRecipes();
+const gateName = await pickGate(repo);
+const broken = recipes.filter((r) => !r.name);
+for (const b of broken) add(`recipe:${b.file}`, "fail", "is not valid JSON or has no name");
+
 add(
   "recipes",
-  repoRecipe ? "ok" : "fail",
-  repoRecipe
-    ? `${recipeCount} defined, "${repoRecipe}" targets this repo${repoRecipes.length > 1 ? ` (+ ${repoRecipes.length - 1} slower gate(s))` : ""}`
-    : `${recipeCount} defined, none targets ${repo} — the loop cannot start without a gate`,
+  gateName ? "ok" : "fail",
+  gateName
+    ? `${recipes.length} defined, "${gateName}" is the gate for this repo`
+    : `${recipes.length} defined, none targets ${repo} — the loop cannot start without a gate`,
 );
 
 /* --- evidence: has the gate actually run recently, and did it pass? --- */
@@ -99,7 +83,7 @@ if (existsSync(EVIDENCE)) {
   const glob = new Bun.Glob("*.json");
   let newest: { file: string; at: Date; verdict: string } | null = null;
   for await (const f of glob.scan(EVIDENCE)) {
-    if (!repoRecipe || !f.includes(repoRecipe.replace(/[^\w.-]/g, "_"))) continue;
+    if (!gateName || !f.includes(gateName.replace(/[^\w.-]/g, "_"))) continue;
     const at = Bun.file(join(EVIDENCE, f)).lastModified;
     const d = new Date(at);
     if (!newest || d > newest.at) {

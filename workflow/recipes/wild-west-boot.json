@@ -1,10 +1,7 @@
 {
   "name": "wild-west-boot",
-  "repo": "/media/bakon/data/Dev/bakons/wild_west/client/.worktrees/play",
-  "base": "main",
-  "protect": [".hermes/hooks/", ".hermes/skills/", "tests/held-out/"],
-  "bootstrap": ["bun install --frozen-lockfile"],
-  "notes": "MIDDLE tier: typecheck + boots. `smoke` is the only check that proves the game actually runs — typecheck proves it types, vite build proves it bundles, and neither notices a page that never renders. Measured 2026-12-02 on merged play: smoke pass, renderer webgpu, harness ready 39.1s (budget SMOKE_BOOT_MS=90s). Run this per slice; keep the 525s bundle in wild-west-client-bundle (pre-merge only).",
+  "extends": "wild-west-client",
+  "notes": "MIDDLE tier. Extends wild-west-client — repo, base, protect, bootstrap all inherited — and replaces only steps. `smoke` is the only check that proves the game actually runs: typecheck proves it types, vite build proves it bundles, and neither notices a page that never renders. Measured on merged play: pass, renderer webgpu, harness ready 39.1s (budget SMOKE_BOOT_MS=90s).",
   "steps": [
     { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
     { "id": "boots", "cmd": "bun run smoke", "timeoutSec": 300 }

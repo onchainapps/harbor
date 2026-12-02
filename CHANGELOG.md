@@ -11,6 +11,38 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.6.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`. Recipes are unchanged
+and remain valid — the new fields are optional.
+
+### Added
+
+- **`extends` in recipes.** A recipe may inherit another's fields and replace only what differs. **Arrays replace,
+  they never merge**: a child that sets `steps` gets exactly its own steps. `primary` is deliberately *not*
+  inherited — it means "this is the default gate", which is a property of one file, not a family.
+- **`harbor recipe list` / `show <name>`** — `show` prints the fully resolved recipe, so an inherited field is
+  never a guess.
+- **`primary: true`** on a recipe — decides which gate the loop uses, instead of the shortest-name heuristic.
+  Necessary the moment a repo has three tiers: `wild-west-boot` is shorter than `wild-west-client` and used to win.
+- **`harbor merge --repo DIR [--gate] [--max] [--dry-run]`** — the merge queue. Merges `night/*` branches into
+  trunk in order, runs the gate **on the merged result**, and stops at the first failure, resetting trunk to
+  exactly where it was. Stopping is the bisect: the first failure is the culprit. Never pushes, never force-pushes,
+  refuses a dirty tree, refuses to run without a gate.
+- **`sandbox: "bwrap"` in a recipe** — each step runs in bubblewrap: read-only root, the worktree bind-mounted
+  writable, private `/tmp`, pid namespace, dies with parent. Network is *not* unshared, so `bun install` still
+  works. Refuses to run if `bwrap` is not on PATH.
+- **`harbor run --json`** — one object on stdout, all human output on stderr.
+
+### Verified
+
+- `extends`: 8 tests (inheritance, replacement not merge, `primary` not inherited, cycle detection, missing steps,
+  bad step, override).
+- sandbox, measured on a scratch repo: without it a step wrote `$HOME/sbprobe.txt`; with it the same write failed
+  and the file was absent; `curl https://registry.npmjs.org` still returned 200 inside the sandbox.
+- merge queue, measured: three branches, one with a failing gate — merged none of the bad one, reset trunk,
+  stopped; after removing it, merged the other two and reported "nothing to merge" on a third pass.
+
 ## [0.5.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

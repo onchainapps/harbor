@@ -1,0 +1,147 @@
+#!/usr/bin/env bun
+/**
+ * merge.ts — the queue that drains night/* branches, one at a time, gate-first.
+ *
+ * Why it exists: once agents produce more than one branch a night, "merge them by hand" is where the gate stops
+ * mattering — you merge the ones that look fine. This merges in order, runs the gate **on the merged result**,
+ * and stops at the first failure instead of continuing past it. Stopping is the bisect.
+ *
+ * Deliberate limits: local only (no push), trunk must be checked out, working tree must be clean, and it refuses
+ * rather than guessing. It never force-pushes and never touches a branch it did not just merge.
+ *
+ * Usage:
+ *   bun workflow/src/merge.ts --repo DIR [--gate NAME] [--max N] [--dry-run] [--ff-only]
+ *
+ * Exit: 0 all merged (or nothing to do) · 1 a merge was reverted · 2 usage
+ */
+
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { append } from "./ledger.ts";
+import { pickGate } from "./recipe.ts";
+
+const HERE = new URL(".", import.meta.url).pathname;
+const ROOT = resolve(HERE, "../..");
+const VERIFY = join(HERE, "verify.ts");
+
+function arg(argv: string[], n: string): string | undefined {
+  const i = argv.indexOf(n);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
+
+async function git(repo: string, args: string[]): Promise<{ code: number; out: string }> {
+  const p = Bun.spawn(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
+  const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  return { code: await p.exited, out: `${o}${e}`.trim() };
+}
+
+async function main(): Promise<number> {
+  const argv = Bun.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.error("usage: bun workflow/src/merge.ts --repo DIR [--gate NAME] [--max N] [--dry-run] [--ff-only]");
+    return 2;
+  }
+  const repoArg = arg(argv, "--repo");
+  if (!repoArg) {
+    console.error("merge: --repo is required");
+    return 2;
+  }
+  const repo = resolve(repoArg);
+  const dry = argv.includes("--dry-run");
+  const ffOnly = argv.includes("--ff-only");
+  const max = Number(arg(argv, "--max") ?? "10");
+  const pattern = arg(argv, "--branches") ?? "night/*";
+
+  if (!existsSync(join(repo, ".git"))) {
+    console.error(`merge: ${repo} is not a git repo`);
+    return 1;
+  }
+
+  const dirty = await git(repo, ["status", "--porcelain"]);
+  if (dirty.out) {
+    console.error("merge: working tree is dirty — commit or stash first. Refusing to merge over uncommitted work.");
+    return 1;
+  }
+
+  const head = (await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"])).out;
+  const trunk = ["main", "master", "trunk"].find((t) => head === t);
+  if (!trunk) {
+    console.error(`merge: HEAD is '${head}' — check out the trunk branch first (main/master). Not guessing.`);
+    return 1;
+  }
+
+  const gateName = arg(argv, "--gate") ?? (await pickGate(repo));
+  if (!gateName) {
+    console.error(`merge: no gate for ${repo} — a merge queue without a gate is a merge button`);
+    return 1;
+  }
+
+  const unmerged = (await git(repo, ["branch", "--no-merged", trunk, "--list", pattern, "--format=%(refname:short)"]))
+    .out.split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (!unmerged.length) {
+    console.log(`merge: nothing to merge — no '${pattern}' branches ahead of ${trunk}`);
+    return 0;
+  }
+
+  console.log(`merge: ${unmerged.length} branch(es) ahead of ${trunk}, gate '${gateName}'`);
+  for (const b of unmerged) {
+    const stat = await git(repo, ["diff", "--shortstat", `${trunk}...${b}`]);
+    console.log(`  · ${b}${stat.out ? `  (${stat.out})` : ""}`);
+  }
+  if (dry) {
+    console.log("\n(dry run — nothing merged)");
+    return 0;
+  }
+
+  let merged = 0;
+  for (const branch of unmerged.slice(0, max)) {
+    const before = (await git(repo, ["rev-parse", trunk])).out;
+    console.log(`\n→ merging ${branch}`);
+    const m = await git(repo, ["merge", "--no-ff", "-m", `merge ${branch}`, branch, ...(ffOnly ? ["--ff-only"] : [])]);
+    if (m.code !== 0) {
+      console.log(`  merge conflict — skipping, trunk is unchanged`);
+      await git(repo, ["merge", "--abort"]);
+      await append({ slice: branch.replace(/^night\//, ""), recipe: gateName, repo, verdict: "fail", status: "merge-conflict", review: "rejected" });
+      return 1;
+    }
+
+    const p = Bun.spawn(["bun", VERIFY, "--recipe", gateName, "--repo", repo, "--json"], {
+      cwd: ROOT,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const out = await new Response(p.stdout).text();
+    const code = await p.exited;
+    let digest = "";
+    let status = code === 0 ? "passed" : "failed";
+    try {
+      const v = JSON.parse(out) as { digest?: string; status?: string };
+      digest = v.digest ?? "";
+      status = v.status ?? status;
+    } catch {
+      /* gate output unparseable — treat as failure */
+    }
+
+    if (code !== 0) {
+      console.log(`  gate ${status} (${digest}) — reverting, stopping here`);
+      // The merge commit is the only thing to undo; trunk goes back to exactly where it was.
+      await git(repo, ["reset", "--hard", before]);
+      await append({ slice: branch.replace(/^night\//, ""), recipe: gateName, repo, verdict: "fail", status, digest, review: "rejected" });
+      console.log(`\nSTOPPED at ${branch}. Later branches were not tried — the first failure is the culprit.`);
+      return 1;
+    }
+
+    const sha = (await git(repo, ["rev-parse", "--short", "HEAD"])).out;
+    console.log(`  gate passed (${digest}) → ${sha}`);
+    await append({ slice: branch.replace(/^night\//, ""), recipe: gateName, repo, verdict: "pass", status: "merged", digest, review: "merged" });
+    merged++;
+  }
+
+  console.log(`\nmerged ${merged} branch(es) into ${trunk}. Nothing was pushed.`);
+  return 0;
+}
+
+process.exit(await main());

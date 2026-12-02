@@ -1,21 +1,12 @@
 {
   "name": "wild-west-client",
+  "primary": true,
   "repo": "/media/bakon/data/Dev/bakons/wild_west/client/.worktrees/play",
   "base": "main",
-  "protect": [
-    ".hermes/hooks/",
-    ".hermes/skills/",
-    "tests/held-out/"
-  ],
-  "bootstrap": [
-    "bun install --frozen-lockfile"
-  ],
-  "notes": "FAST gate for the loop \u2014 typecheck only. Measured 2026-12-01 on branch wt/play @834a568: tsc 15.6s. This is the gate every slice must pass. The bundle step is deliberately NOT here: `vite build` measured 509.7s (8.5 min, 45M dist, sourcemap:true, Babylon core), 33x the typecheck, and it would make the loop unusable. Full gate lives in wild-west-client-bundle.json (pre-merge/nightly). WebGL smoke stays manual: `bun run smoke:webgl`. Skills are NOT passed: task-kickoff-brief lives in client/.hermes/skills, which is untracked, so a worktree cannot see it. run.ts preflights this and refuses rather than burning an agent turn on 'Error: unknown_skill'. Re-add once .hermes is tracked.",
+  "protect": [".hermes/hooks/", ".hermes/skills/", "tests/held-out/"],
+  "bootstrap": ["bun install --frozen-lockfile"],
+  "notes": "FAST gate — the one the loop runs. Marked `primary` so the choice does not depend on name length: `wild-west-boot` is shorter and would otherwise win. typecheck only; measured 3.6s warm / 15.6s cold. The other two tiers extend this file and replace only `steps`.",
   "steps": [
-    {
-      "id": "typecheck",
-      "cmd": "bunx tsc --noEmit",
-      "timeoutSec": 300
-    }
+    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 }
   ]
 }

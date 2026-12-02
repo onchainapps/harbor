@@ -1,20 +1,12 @@
 {
   "name": "mirror-trader",
+  "primary": true,
   "repo": "/media/bakon/data/Dev/bakons/mirror-trader",
   "base": "master",
-  "protect": [
-    "tests/held-out/",
-    "obligations/"
-  ],
-  "bootstrap": [
-    "bun install --frozen-lockfile"
-  ],
-  "notes": "Bun test suite, 567 tests, ~28s. Measured 2026-12-01. Gate for the Mold A pilot.",
+  "protect": ["tests/held-out/", "obligations/"],
+  "bootstrap": ["bun install --frozen-lockfile"],
+  "notes": "Bun test suite, 567 tests, 17-28s. Measured 2026-12-01. Base is `master`, not `main` — the guard caught that by failing closed on a wrong ref instead of silently passing.",
   "steps": [
-    {
-      "id": "test",
-      "cmd": "bun test",
-      "timeoutSec": 600
-    }
+    { "id": "test", "cmd": "bun test", "timeoutSec": 600 }
   ]
 }

@@ -28,6 +28,14 @@ const PROMPT_PATH = join(ROOT, "workflow/night-shift/PROMPT.md");
 const RECIPES = join(ROOT, "workflow/recipes");
 const VERIFY = join(HERE, "verify.ts");
 
+/**
+ * In `--json` mode every human line goes to stderr, so stdout is a single parseable object. An agent should never
+ * have to scrape progress chatter to find a verdict.
+ */
+const JSON_MODE = Bun.argv.includes("--json");
+const log = (...a: unknown[]) => { const s = a.map(String).join(" ") + "\n"; JSON_MODE ? process.stderr.write(s) : process.stdout.write(s); };
+const logWarn = (...a: unknown[]) => process.stderr.write(a.map(String).join(" ") + "\n");
+
 interface Opts {
   repo: string;
   slice: string;
@@ -40,6 +48,7 @@ interface Opts {
   noPush: boolean;
   reuse: boolean;
   strict: boolean;
+  json: boolean;
 }
 
 function parse(): Opts {
@@ -72,10 +81,19 @@ function parse(): Opts {
     noPush: argv.includes("--no-push"),
     reuse: argv.includes("--reuse"),
     strict: argv.includes("--strict"),
+    json: argv.includes("--json"),
   };
 }
 
 async function sh(cwd: string, cmd: string[], env?: Record<string, string>): Promise<number> {
+  if (JSON_MODE) {
+    // stdout is reserved for the single result object. Child output (git, bun install) goes to stderr.
+    const p = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...(env ?? {}) } });
+    const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+    process.stderr.write(o);
+    process.stderr.write(e);
+    return await p.exited;
+  }
   const p = Bun.spawn(cmd, {
     cwd,
     stdout: "inherit",
@@ -161,7 +179,7 @@ async function main(): Promise<number> {
     console.error("     fix the slice, or pass --force if you are deliberately overriding the queue.");
     return 1;
   }
-  if (local) console.warn(`! --force: running a slice intake would reject (${local.reason})`);
+  if (local) logWarn(`! --force: running a slice intake would reject (${local.reason})`);
 
   // 0b. the recipe: name (workflow/recipes/<name>.json) or path. bootstrap runs in a fresh worktree.
   let bootstrap: string[] = [];
@@ -173,7 +191,7 @@ async function main(): Promise<number> {
       bootstrap = r.bootstrap ?? [];
       skills = r.skills ?? [];
     } else {
-      console.warn(`! recipe not found at ${rp} — the gate will run with no recipe`);
+      logWarn(`! recipe not found at ${rp} — the gate will run with no recipe`);
     }
   }
 
@@ -190,7 +208,7 @@ async function main(): Promise<number> {
       return 1;
     }
     if (where === "profile") passSkills.push(s);
-    else console.log(`→ skill ${s}: repo-local, will resolve from the worktree cwd`);
+    else log(`→ skill ${s}: repo-local, will resolve from the worktree cwd`);
   }
 
   // 0d. arming check. A run on an unarmed repo is a run whose guardrails are assumptions.
@@ -207,16 +225,16 @@ async function main(): Promise<number> {
       };
       if (!report.armed) {
         const fails = report.checks.filter((c) => c.level === "fail");
-        console.warn(`! not armed for profile '${prof}': ${fails.map((f) => `${f.id} (${f.detail})`).join("; ")}`);
+        logWarn(`! not armed for profile '${prof}': ${fails.map((f) => `${f.id} (${f.detail})`).join("; ")}`);
         if (o.strict) {
           console.error("  --strict: refusing to run on an unarmed repo.");
           return 1;
         }
       } else {
-        console.log(`→ doctor: ARMED for profile '${prof}'`);
+        log(`→ doctor: ARMED for profile '${prof}'`);
       }
     } catch {
-      console.warn("! doctor could not be parsed — continuing without the arming check");
+      logWarn("! doctor could not be parsed — continuing without the arming check");
     }
   }
 
@@ -237,7 +255,7 @@ async function main(): Promise<number> {
     console.error(`run: worktree already exists: ${wt} (remove it, or use --keep next time)`);
     return 1;
   }
-  console.log(`→ worktree ${wt}  (branch ${branch} from ${o.base})`);
+  log(`→ worktree ${wt}  (branch ${branch} from ${o.base})`);
   const mk = await sh(o.repo, ["git", "worktree", "add", ...(o.reuse ? [] : ["-b", branch]), wt, o.reuse ? branch : o.base]);
   if (mk !== 0) {
     const exists = (await out(o.repo, ["git", "rev-parse", "--verify", "--quiet", branch])).code === 0;
@@ -253,7 +271,7 @@ async function main(): Promise<number> {
   //     nothing to do with the agent's work.
   if (bootstrap.length) {
     for (const cmd of bootstrap) {
-      console.log(`→ bootstrap: ${cmd}`);
+      log(`→ bootstrap: ${cmd}`);
       if ((await sh(wt, ["bash", "-c", cmd])) !== 0) {
         console.error(`run: bootstrap failed: ${cmd}`);
         await sh(o.repo, ["git", "worktree", "remove", "--force", wt]);
@@ -261,7 +279,7 @@ async function main(): Promise<number> {
       }
     }
   } else if (!o.dryRun) {
-    console.warn("! no bootstrap in the recipe — if the repo needs deps, the gate will fail for the wrong reason");
+    logWarn("! no bootstrap in the recipe — if the repo needs deps, the gate will fail for the wrong reason");
   }
 
   // 2c. carry the repo's agent config into the worktree. `.hermes/` is usually untracked, so a worktree gets
@@ -270,7 +288,7 @@ async function main(): Promise<number> {
   const srcHermes = join(o.repo, ".hermes");
   if (existsSync(srcHermes) && !existsSync(join(wt, ".hermes"))) {
     await sh(wt, ["ln", "-s", srcHermes, join(wt, ".hermes")]);
-    console.log("→ linked .hermes (skills + hooks) into the worktree");
+    log("→ linked .hermes (skills + hooks) into the worktree");
   }
 
   // 3. the agent
@@ -291,9 +309,9 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   let tokensUsed = 0;
   let costUsd = 0;
   if (o.dryRun) {
-    console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
+    log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
-    console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
+    log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
     // NOTE: --no-restore-cwd is rejected by the gateway ("Unsupported gateway CLI options"), and --in is the
     // documented mechanism ("the gateway keeps the session's frozen cwd"). Isolation is therefore enforced by
     // the prompt header below plus the wrong-tree check after the run, not by a flag.
@@ -326,11 +344,11 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
         };
         tokensUsed = u.total_tokens ?? 0;
         costUsd = u.estimated_cost_usd ?? 0;
-        console.log(
+        log(
           `→ usage: ${tokensUsed} tokens (in ${u.input_tokens ?? "?"} / out ${u.output_tokens ?? "?"}) · $${costUsd.toFixed(4)}`,
         );
       } catch {
-        console.warn("! usage file present but unreadable — ledger will record 0");
+        logWarn("! usage file present but unreadable — ledger will record 0");
       }
     }
     if (!agentOk) {
@@ -344,7 +362,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       } else if (/rate limit|quota|402|429/i.test(t)) {
         infraFailure = "quota";
       }
-      console.log(
+      log(
         infraFailure
           ? `! agent could not run: ${infraFailure} — infrastructure, not the slice`
           : "! agent exited non-zero — continuing to the gate, the code may still be good",
@@ -375,7 +393,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
         await mkdir(join(ROOT, ".harbor"), { recursive: true });
         await Bun.write(tmp, JSON.stringify(merged, null, 2));
         recipeForGate = tmp;
-        console.log(`→ gate: +${extra.length} slice step(s) from ## Gate`);
+        log(`→ gate: +${extra.length} slice step(s) from ## Gate`);
       }
     }
   }
@@ -402,7 +420,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   } catch {
     status = "unparseable-gate-output";
   }
-  console.log(`→ gate: ${verdict} (${status}) ${digest}`);
+  log(`→ gate: ${verdict} (${status}) ${digest}`);
 
   // 5. land it (never merge, never main)
   let pr = "";
@@ -411,7 +429,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   const canPush = !o.noPush && hasRemote;
 
   if (!hasRemote) {
-    console.warn("! no git remote in this repo — branch stays local: no push, no PR");
+    logWarn("! no git remote in this repo — branch stays local: no push, no PR");
   }
 
   if (verdict === "pass" && !o.dryRun) {
@@ -433,19 +451,19 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       const commits = await out(wt, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
       if (commits.text === "0") {
         if (infraFailure) {
-          console.warn(`! the agent never ran: ${infraFailure}`);
+          logWarn(`! the agent never ran: ${infraFailure}`);
           verdict = "fail";
           status = infraFailure;
         } else {
           // Did it work somewhere else? A restored cwd is invisible from here, but the source repo moving is not.
           const elsewhere = await out(o.repo, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
           if (Number(elsewhere.text) > 0) {
-            console.warn("! the agent committed in the SOURCE repo, not in this worktree — wrong tree");
-            console.warn(`  isolation failed: it worked in ${o.repo}, on ${ref.text}`);
+            logWarn("! the agent committed in the SOURCE repo, not in this worktree — wrong tree");
+            logWarn(`  isolation failed: it worked in ${o.repo}, on ${ref.text}`);
             verdict = "fail";
             status = "wrong-tree";
           } else {
-            console.warn("! the branch has no commits — the agent produced nothing");
+            logWarn("! the branch has no commits — the agent produced nothing");
             verdict = "fail";
             status = "no-work";
           }
@@ -456,17 +474,17 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
 
   if (verdict === "pass" && !o.dryRun && canPush) {
     if ((await sh(wt, ["git", "push", "-u", "origin", branch])) !== 0) {
-      console.log("! push failed — branch is local only");
+      log("! push failed — branch is local only");
       status = "push-failed";
     } else {
       const body = `Gate: ${verdict} (${status}) ${digest}\n\nSlice: ${o.slice}\n`;
       const prOut = await out(wt, ["gh", "pr", "create", "--title", slug, "--body", body, "--head", branch]);
       pr = prOut.text.split("\n").find((l) => l.startsWith("https://")) ?? "";
-      if (pr) console.log(`→ pr: ${pr}`);
+      if (pr) log(`→ pr: ${pr}`);
     }
   } else if (verdict === "pass" && !o.dryRun) {
     status = "passed-local-only";
-    console.log(`→ local only: review with \`git -C ${o.repo} log --oneline ${baseSha.slice(0, 8)}..${branch}\``);
+    log(`→ local only: review with \`git -C ${o.repo} log --oneline ${baseSha.slice(0, 8)}..${branch}\``);
   }
 
   // 6. ledger
@@ -489,18 +507,43 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   if (!o.keep) {
     if (verdict === "pass") {
       await sh(o.repo, ["git", "worktree", "remove", "--force", wt]);
-      console.log("→ worktree removed (branch kept; PR is the artifact)");
+      log("→ worktree removed (branch kept; PR is the artifact)");
     } else {
-      console.log(`→ worktree kept for inspection: ${wt}`);
+      log(`→ worktree kept for inspection: ${wt}`);
     }
   }
 
+  if (JSON_MODE) {
+    // One object on stdout, everything human on stderr. `run` used to print prose and leave an agent scraping it.
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          slice: slug,
+          recipe: rec.recipe,
+          repo: o.repo,
+          branch,
+          verdict,
+          status,
+          digest,
+          tokens: tokensUsed,
+          costUsd,
+          ms: rec.ms,
+          pr: pr || null,
+          worktree: existsSync(wt) ? wt : null,
+          ledger: rec,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
+
   if (verdict !== "pass") {
-    console.log(`\nSTOPPED — ${status}. Branch ${branch} ${pr ? "has a PR" : "is not a PR"}.`);
+    log(`\nSTOPPED — ${status}. Branch ${branch} ${pr ? "has a PR" : "is not a PR"}.`);
     return 1;
   }
-  console.log(`\nDONE — ${slug} passed the gate${pr ? `: ${pr}` : ""}. A human merges.`);
-  return agentOk ? 0 : 0;
+  log(`\nDONE — ${slug} passed the gate${pr ? `: ${pr}` : ""}. A human merges.`);
+  return 0;
 }
 
 process.exit(await main());

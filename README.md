@@ -35,6 +35,9 @@ When a gate fails, fix the code. Never the gate, the recipe, or the test.
 export PATH="$HOME/.bun/bin:$PATH"     # bun lives here; cron has no profile
 
 harbor gate <recipe> [--pr] [--json]   # 0 pass · 1 fail · 2 usage
+harbor status [--repo <path>] [--profile <name>] [--json]  # armed + queue + last gate
+harbor recipe list | show <name>       # recipes, resolved through extends
+harbor merge --repo <path> [--max N]   # drain night/* through the gate; stops at first failure
 harbor init --repo <path> [--name slug] # write a recipe for a repo you have never seen
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
