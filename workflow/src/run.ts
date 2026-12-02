@@ -265,7 +265,17 @@ async function main(): Promise<number> {
   }
 
   // 3. the agent
-  const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${sliceText}`;
+  // The worktree path goes in the prompt, in capitals, because a profile with project history will happily walk
+  // back to the checkout it remembers. That is exactly how one run committed three times in `client/`.
+  const header = `## WORK IN THIS DIRECTORY AND NOWHERE ELSE
+
+    ${wt}
+
+Before any edit: run \`pwd\` and confirm it prints that exact path. If it does not, \`cd\` there. Never work in
+\`wild_west/client\` or any other checkout — those are other people's trees. Commit only inside this worktree.
+
+`;
+  const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${header}${sliceText}`;
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
@@ -275,10 +285,10 @@ async function main(): Promise<number> {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
     console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
-    // --no-restore-cwd is load-bearing: without it the profile restores its previous working directory and the
-    // agent works in whatever tree it used last, silently defeating worktree isolation. That happened: the agent
-    // committed three times in `client/` (a leftover checkout) while `run.ts` reported "no work" in the worktree.
-    const cmd = ["hermes", "-z", prompt, "--in", wt, "--no-restore-cwd"];
+    // NOTE: --no-restore-cwd is rejected by the gateway ("Unsupported gateway CLI options"), and --in is the
+    // documented mechanism ("the gateway keeps the session's frozen cwd"). Isolation is therefore enforced by
+    // the prompt header below plus the wrong-tree check after the run, not by a flag.
+    const cmd = ["hermes", "-z", prompt, "--in", wt];
     if (o.profile) cmd.push("-p", o.profile);
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
     // Usage is the ledger's headline number; without it cost-per-accepted-change is a fiction.
