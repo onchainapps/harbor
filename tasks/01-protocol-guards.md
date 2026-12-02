@@ -1,6 +1,6 @@
 # 01-protocol-guards — runtime guards on inbound protocol messages
 
-**Status:** ready
+**Status:** done
 **Size:** M
 **Depends on:** none
 
