@@ -105,6 +105,7 @@ harbor help
 | `harbor doctor --repo <path>` | is this repo armed — gate exists, ran recently, skills present, deny hook present | 0 armed · 1 not armed |
 | `harbor init --repo <path> [--name slug] [--dry-run]` | detect typecheck/test/build and write the recipe; creates `.harbor/` | 0 written · 1 nothing detected |
 | `harbor doctor --repo <path> --json` | same, machine readable | same |
+| `harbor doctor --repo <path> --profile <p> --exec` | checks the deny hook is **wired into that profile** and, with `--exec`, that it passes its own test | same |
 | `harbor intake [--json] [--tasks DIR] [--pick N]` | which slice is eligible, and why everything else is not | 0 eligible · 1 none |
 | `harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--keep]` | one slice: worktree → agent → gate → PR → ledger | 0 gated · 1 stopped |
 | `harbor ledger [report]` | runs, pass/fail, merged/rejected, spend, **cost per accepted change** | 0 |

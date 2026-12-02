@@ -8,7 +8,7 @@
  * Usage: bun workflow/src/doctor.ts --repo <path> [--max-age-min 720] [--json]
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 type Level = "ok" | "warn" | "fail";
@@ -36,6 +36,8 @@ if (argv.includes("--help") || argv.includes("-h")) {
 }
 const repoArg = arg(argv, "--repo");
 const maxAgeMin = Number(arg(argv, "--max-age-min", "720"));
+const profile = arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "default";
+const exec = argv.includes("--exec");
 const json = argv.includes("--json");
 
 if (!repoArg) {
@@ -137,14 +139,118 @@ if (existsSync(skillDir)) {
   add("skills", "warn", `no .hermes/skills in repo — repo-specific skills not found (fine if this repo has none)`);
 }
 
-const hook = join(repo, ".hermes/hooks/block-destructive-git.mjs");
-add(
-  "hook:deny",
-  existsSync(hook) ? "ok" : "fail",
-  existsSync(hook)
-    ? "destructive-git deny hook present"
-    : "no deny hook — the loop would rely on prompt instructions alone. Do not arm.",
-);
+/* --- the deny hook: WIRED, not merely present ------------------------------------------------ */
+//
+// Issue #1: this used to be `existsSync(repo/.hermes/hooks/block-destructive-git.mjs)`, which reads ARMED for a
+// repo whose hook is never invoked. A hook that exists but is not in the profile's hooks.pre_tool_call is a file,
+// not a guardrail. Check the wiring, the target on disk, and — optionally — that it behaves.
+
+interface HookEntry {
+  config: string;
+  matcher: string;
+  command: string;
+}
+
+/** Pull `command:`/`matcher:` pairs out of the `hooks:` block, without a YAML dependency. */
+function hookEntries(home: string, prof: string): HookEntry[] {
+  const configs = [join(home, ".hermes/config.yaml"), join(home, ".hermes/profiles", prof, "config.yaml")].filter(
+    (p) => existsSync(p),
+  );
+  const out: HookEntry[] = [];
+  for (const config of configs) {
+    const lines = readFileSync(config, "utf8").split("\n");
+    const start = lines.findIndex((l) => /^hooks:\s*$/.test(l.replace(/\s+$/, "")));
+    if (start < 0) continue;
+    let matcher = "*";
+    for (let i = start + 1; i < lines.length; i++) {
+      const line = lines[i]!.replace(/\s+$/, "");
+      if (!line.trim()) continue;
+      if (/^\S/.test(line)) break; // next top-level key ends the block
+      const m = /matcher:\s*(.+)$/.exec(line);
+      if (m) matcher = m[1]!.trim();
+      const c = /command:\s*(.+)$/.exec(line);
+      if (c) out.push({ config, matcher, command: c[1]!.trim() });
+    }
+  }
+  return out;
+}
+
+const home = process.env.HOME ?? "";
+const hooked = hookEntries(home, profile);
+
+if (hooked.length === 0) {
+  add(
+    "hook:wired",
+    "fail",
+    `no pre_tool_call hook wired for profile '${profile}' — the loop would rely on prompt instructions alone. Do not arm.`,
+  );
+} else {
+  for (const h of hooked) {
+    const ok = existsSync(h.command);
+    add(
+      "hook:wired",
+      ok ? "ok" : "fail",
+      ok
+        ? `${profile} ${h.matcher} → ${h.command.split("/").slice(-1)[0]}`
+        : `wired but missing on disk: ${h.command}`,
+    );
+  }
+}
+
+// Drift: a hook file in this repo that no wiring points at. Present, therefore trusted, therefore dead.
+const repoHooks = join(repo, ".hermes/hooks");
+if (existsSync(repoHooks)) {
+  const wiredPaths = new Set(hooked.map((h) => h.command));
+  const glob = new Bun.Glob("*.mjs");
+  for await (const f of glob.scan(repoHooks)) {
+    if (f.includes("test") || f.includes(".kit.")) continue;
+    const full = join(repoHooks, f);
+    if (!wiredPaths.has(full)) {
+      add(
+        "hook:drift",
+        "warn",
+        `${f} sits in this repo but the profile wiring points elsewhere — present is not wired`,
+      );
+    }
+  }
+}
+
+// Behaviour: run the hook's own test if it ships one. Presence is a claim; this is the check.
+if (exec && hooked.length > 0) {
+  for (const h of hooked) {
+    const dir = h.command.slice(0, h.command.lastIndexOf("/"));
+    const base = h.command.slice(h.command.lastIndexOf("/") + 1);
+    const stem = base.replace(/\.mjs$/, "");
+    // Sibling tests are named by convention, not by rule (`test-destructive-git.mjs` for
+    // `block-destructive-git.mjs`), so collect them and pick the first non-vitest one that looks related.
+    const files: string[] = [];
+    for await (const f of new Bun.Glob("*test*.mjs").scan(dir)) files.push(join(dir, f));
+    const runnable = files.filter(
+      (p) => !/(?:from\s+["']vitest["']|require\(\s*["']vitest["']\s*\)|import\s+["']vitest["'])/.test(readFileSync(p, "utf8")),
+    );
+    const key = stem.split("-").pop() ?? stem;
+    const candidate =
+      runnable.find((p) => p.endsWith(`test-${stem}.mjs`)) ??
+      runnable.find((p) => p.toLowerCase().includes(key.toLowerCase())) ??
+      runnable[0];
+    if (!candidate) {
+      add(
+        "hook:behaviour",
+        "warn",
+        files.length
+          ? `${stem} ships only a vitest suite — wiring checked, behaviour not (run it with vitest)`
+          : `no sibling test for ${base} — wiring checked, behaviour not`,
+      );
+      continue;
+    }
+    const p = Bun.spawnSync(["bun", candidate], { stdout: "pipe", stderr: "pipe" });
+    add(
+      "hook:behaviour",
+      p.exitCode === 0 ? "ok" : "fail",
+      p.exitCode === 0 ? `${base} passes its own test` : `${base} FAILED its own test (exit ${p.exitCode})`,
+    );
+  }
+}
 
 /* --- the toolchain itself --- */
 
