@@ -37,6 +37,11 @@ interface Recipe {
    * This is the mechanism that stops an agent weakening the test it is being graded by.
    */
   protect?: string[];
+  /**
+   * Environment prep for a FRESH worktree. Not part of the gate: verify.ts ignores this key; run.ts executes
+   * it after creating the worktree, because a worktree is born without node_modules (LESSONS L4).
+   */
+  bootstrap?: string[];
   steps: Step[];
 }
 

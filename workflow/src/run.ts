@@ -20,10 +20,12 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
+import { judgeLocal, parseSlice } from "./intake.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
 const PROMPT_PATH = join(ROOT, "workflow/night-shift/PROMPT.md");
+const RECIPES = join(ROOT, "workflow/recipes");
 const VERIFY = join(HERE, "verify.ts");
 
 interface Opts {
@@ -34,6 +36,7 @@ interface Opts {
   base: string;
   dryRun: boolean;
   keep: boolean;
+  force: boolean;
 }
 
 function parse(): Opts {
@@ -62,6 +65,7 @@ function parse(): Opts {
     base: arg("--base") ?? "HEAD",
     dryRun: argv.includes("--dry-run"),
     keep: argv.includes("--keep"),
+    force: argv.includes("--force"),
   };
 }
 
@@ -104,6 +108,30 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  // 0. the slice has to be a slice. Same rules as `harbor intake`, enforced here too, because a runner that
+  //    only trusts the caller is a runner that runs template stubs at 2am.
+  const sliceText = await Bun.file(o.slice).text();
+  const parsed = parseSlice(o.slice.split("/").pop()!, sliceText);
+  const local = judgeLocal(parsed);
+  if (local && !o.force) {
+    console.error(`run: refusing '${parsed.slug}': ${local.reason}`);
+    console.error("     fix the slice, or pass --force if you are deliberately overriding the queue.");
+    return 1;
+  }
+  if (local) console.warn(`! --force: running a slice intake would reject (${local.reason})`);
+
+  // 0b. the recipe: name (workflow/recipes/<name>.json) or path. bootstrap runs in a fresh worktree.
+  let bootstrap: string[] = [];
+  if (o.recipe) {
+    const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
+    if (existsSync(rp)) {
+      const r = (await Bun.file(rp).json()) as { bootstrap?: string[] };
+      bootstrap = r.bootstrap ?? [];
+    } else {
+      console.warn(`! recipe not found at ${rp} — the gate will run with no recipe`);
+    }
+  }
+
   // 1. refuse to work on a protected branch
   const ref = await out(o.repo, ["git", "rev-parse", "--abbrev-ref", "HEAD"]);
   if (["main", "master", "trunk"].includes(ref.text)) {
@@ -125,8 +153,22 @@ async function main(): Promise<number> {
     return 1;
   }
 
+  // 2b. a worktree is born empty: no node_modules, no .env, no installed deps. Bootstrap it, or the gate
+  //     fails for a reason that has nothing to do with the agent's work.
+  if (bootstrap.length) {
+    for (const cmd of bootstrap) {
+      console.log(`→ bootstrap: ${cmd}`);
+      if ((await sh(wt, ["bash", "-c", cmd])) !== 0) {
+        console.error(`run: bootstrap failed: ${cmd}`);
+        await sh(o.repo, ["git", "worktree", "remove", "--force", wt]);
+        return 1;
+      }
+    }
+  } else if (!o.dryRun) {
+    console.warn("! no bootstrap in the recipe — if the repo needs deps, the gate will fail for the wrong reason");
+  }
+
   // 3. the agent
-  const sliceText = await Bun.file(o.slice).text();
   const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${sliceText}`;
   let agentOk = true;
 

@@ -94,30 +94,37 @@ export function parseSlice(file: string, text: string): Slice {
   };
 }
 
-/** Eligibility is a gate, not a filter: each rejection says why, so the queue can be fixed. */
-export function judge(slice: Slice, all: Slice[]): Verdict {
-  if (!ELIGIBLE_STATUS.has(slice.status)) {
+/** Row-local rules: things wrong with this slice regardless of what else is in the queue. */
+export function judgeLocal(s: Slice): Verdict | null {
+  if (!ELIGIBLE_STATUS.has(s.status)) {
     return {
-      file: slice.file,
+      file: s.file,
       eligible: false,
       reason:
-        slice.status === "unset"
+        s.status === "unset"
           ? "status not filled in — set `**Status:** ready` when it is ready to claim"
-          : `status is '${slice.status}'`,
+          : `status is '${s.status}'`,
     };
   }
-  if (slice.status === "triage") {
-    return { file: slice.file, eligible: false, reason: "needs triage before it can be claimed" };
+  if (s.status === "triage") {
+    return { file: s.file, eligible: false, reason: "needs triage before it can be claimed" };
   }
-  if (slice.size === "XL") {
-    return { file: slice.file, eligible: false, reason: "size XL — split it" };
+  if (s.size === "XL") {
+    return { file: s.file, eligible: false, reason: "size XL — split it" };
   }
-  if (!slice.hasAcceptance) {
-    return { file: slice.file, eligible: false, reason: "no acceptance criteria — not a slice yet" };
+  if (!s.hasAcceptance) {
+    return { file: s.file, eligible: false, reason: "no acceptance criteria — not a slice yet" };
   }
-  if (!slice.hasFiles) {
-    return { file: slice.file, eligible: false, reason: "no file boundary — unbounded blast radius" };
+  if (!s.hasFiles) {
+    return { file: s.file, eligible: false, reason: "no file boundary — unbounded blast radius" };
   }
+  return null;
+}
+
+/** Eligibility is a gate, not a filter: each rejection says why, so the queue can be fixed. */
+export function judge(slice: Slice, all: Slice[]): Verdict {
+  const local = judgeLocal(slice);
+  if (local) return local;
   for (const dep of slice.dependsOn) {
     const parent = all.find((s) => s.slug.startsWith(dep) || s.slug === dep);
     if (!parent) return { file: slice.file, eligible: false, reason: `depends on #${dep}, which does not exist` };

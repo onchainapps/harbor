@@ -1,51 +1,53 @@
-# 01-protocol-guards — Protocol message guards
+# 01-protocol-guards — runtime guards on inbound protocol messages
 
-> One slice = one branch = one PR. Derived from the `task-kickoff-brief` format: restate, infer, bound.
-> If you cannot fill `Acceptance` and `Files`, this is not a slice yet — it is an idea.
-
-**Status:** ready | claimed | needs-decision | needs-attention | done
-**Size:** S (1–2 files) / M (3–5 files) / XL → *split it*
-**Depends on:** `After #NN` or `none`
+**Status:** ready
+**Size:** S
+**Depends on:** none
 
 ## Task
 
-One paragraph, outcomes not activities. "Player can open the pack and move items", not "work on inventory".
+Inbound messages from the client are trusted shape-wise. Add a narrow guard where the server parses a message
+off the wire, so a malformed or unknown `type` is rejected with a logged reason instead of reaching a handler
+that assumes fields exist. Pure functions only — no rendering, no scene graph, no assets.
 
 ## Asked vs inferred
 
-- **Asked explicitly:** the literal request.
-- **Inferred:** what you concluded it implies. Mark it — this is where disagreements live.
-- **Out of scope:** adjacent work that must NOT be touched. Be specific; agents drift toward adjacent work.
+- **Asked explicitly:** reject malformed inbound protocol messages with a reason.
+- **Inferred:** the guard lives next to the shared protocol definitions so client and server agree; existing
+  message types are unchanged. This is a refusal layer, not a schema migration.
+- **Out of scope:** changing the wire format, adding message types, anything under `src/render*`, `src/scene*`,
+  `assets/`, or the HUD.
 
 ## Acceptance
 
-Mechanical, reproducible criteria only.
-
-1. `<command>` exits 0.
-2. `<test file>` contains a test that fails before this change and passes after.
-3. Behavioural: `<observable outcome>`.
-
-*If correctness here needs a human to look at a screen, say so — that slice is human work, not loop work.*
+1. `bunx tsc --noEmit` exits 0.
+2. New `tests/protocol-guards.test.ts` covers: valid message passes; unknown `type` rejected with a reason;
+   missing required field rejected; the guard returns a result rather than throwing.
+3. No regression: `bun test` still passes.
 
 ## Files
 
-- **May create/modify:** `src/…`, `tests/…`
-- **Must not touch:** `package.json`, CI, schema, `POLICY.md`, anything another agent owns
+- **May create/modify:** `shared/protocol*`, `src/net/guards*.ts`, `tests/protocol-guards.test.ts`
+- **Must not touch:** `package.json`, `vite.config.ts`, `.hermes/**`, `src/render*`, `src/scene*`, `assets/**`
 
 ## Loaded skills
 
-- `<skill>`: why this slice needs it
-- Not loading `<near-miss skill>`: why not
+- `task-kickoff-brief`: restate the task before the first edit.
+- Not loading `gauntlet-loop`: this slice has a mechanical oracle (types + tests); adversarial critics add cost
+  without adding signal here.
+- Not loading `visual-verification-gate`: nothing rendered is touched. If that changes, the slice was scoped
+  wrong — stop and re-scope instead of widening it.
 
 ## Decisions for the human
 
-Questions whose answers change the work. If any are open, the loop must stop and ask, not guess.
+None open. If the guard needs a decision about which fields are *optional*, stop and ask rather than guessing the
+wire contract.
 
 ---
 
 ## Output contract (what the agent must produce)
 
-- Branch `night/NN-slug`, commits as it goes (never one giant commit at the end).
+- Branch `night/01-protocol-guards`, commits as it goes (never one giant commit at the end).
 - A PR body containing: the verified gate verdict, the diff size, tokens spent, and any rejected approaches.
 - **No merge.** No push to main. No deploy.
 - If blocked: push the branch, comment with one question and a recommended answer, label `needs-decision`, stop.

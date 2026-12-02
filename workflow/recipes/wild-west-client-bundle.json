@@ -2,10 +2,25 @@
   "name": "wild-west-client-bundle",
   "repo": "/media/bakon/data/Dev/bakons/wild_west/client/.worktrees/play",
   "base": "main",
-  "protect": [".hermes/hooks/", ".hermes/skills/", "tests/held-out/"],
-  "notes": "FULL gate — run before merge or nightly, never per slice. Measured 2026-12-01: typecheck 15.6s + bundle 509.7s = 525.4s total. The bundle cost is structural: 45M dist, sourcemap:true in vite.config.ts, Babylon core + havok. Cheapest real win available: drop `sourcemap: true` for CI builds (or gate it on an env var) — a candidate slice, but it touches vite.config.ts, so it is a human decision, not loop work.",
+  "protect": [
+    ".hermes/hooks/",
+    ".hermes/skills/",
+    "tests/held-out/"
+  ],
+  "bootstrap": [
+    "bun install --frozen-lockfile"
+  ],
+  "notes": "FULL gate \u2014 run before merge or nightly, never per slice. Measured 2026-12-01: typecheck 15.6s + bundle 509.7s = 525.4s total. The bundle cost is structural: 45M dist, sourcemap:true in vite.config.ts, Babylon core + havok. Cheapest real win available: drop `sourcemap: true` for CI builds (or gate it on an env var) \u2014 a candidate slice, but it touches vite.config.ts, so it is a human decision, not loop work.",
   "steps": [
-    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
-    { "id": "bundle", "cmd": "bunx vite build", "timeoutSec": 1200 }
+    {
+      "id": "typecheck",
+      "cmd": "bunx tsc --noEmit",
+      "timeoutSec": 300
+    },
+    {
+      "id": "bundle",
+      "cmd": "bunx vite build",
+      "timeoutSec": 1200
+    }
   ]
 }
