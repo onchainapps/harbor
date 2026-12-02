@@ -107,3 +107,28 @@ signal; `timeout 90` does.
 **The rule.** Every acceptance criterion that runs a slow or flaky command carries a **time budget and a retry
 count** in the criterion itself. Slice 00 now reads: "run it at most once, with `timeout 90` … do not retry, do
 not debug it."
+
+---
+
+## L7 · 2026-12-01 · A gate step that needs credentials is not a gate step
+
+**What happened.** `bun run smoke` failed at `waitForFunction(__WILDW_HARNESS__.ready)`. Two probes, same
+chromium flags as the smoke driver:
+
+| Setup | Result |
+|---|---|
+| vite only | `ws://127.0.0.1:8787/zone` → **ERR_CONNECTION_REFUSED**, `world load failed: ws error` |
+| vite + zone (`/health` ok, 64 actors) | `ws://…/zone` → **HTTP Authentication failed; no valid credentials available** |
+| environment | `webgl2: true`, `webgpu: true`, Babylon 9.22.1 WebGL2, 3 canvases |
+
+`server/index.ts:539` requires `?ticket=<hmac>&character=<id>` on the `/zone` upgrade and verifies it. The smoke
+driver connects without one. `session.connect()` throws, `main.ts` rethrows, `installHarness()` never runs, so
+the harness global never exists and smoke waits 30 seconds for something that was never going to appear.
+
+**What it cost.** ~11 minutes of agent time on the previous run, spent "chasing smoke" — the agent was chasing a
+test that cannot pass, and the slice had told it to stop. Correct conclusion from the wrong evidence.
+
+**The rule.** A gate step must be runnable with **zero credentials and zero manual setup** on a clean checkout.
+If it needs a token, an account, or a server started by hand, it is an integration harness, not a gate — and it
+belongs behind `timeout` with an explicit "expected to fail" note, never in the acceptance criteria of a slice
+that has nothing to do with auth.
