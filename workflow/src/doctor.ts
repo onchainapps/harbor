@@ -81,29 +81,36 @@ add(
 
 if (existsSync(EVIDENCE)) {
   const glob = new Bun.Glob("*.json");
-  let newest: { file: string; at: Date; verdict: string } | null = null;
+  let newest: { at: Date; verdict: string } | null = null;
+  let newestPass: Date | null = null;
   for await (const f of glob.scan(EVIDENCE)) {
     if (!gateName || !f.includes(gateName.replace(/[^\w.-]/g, "_"))) continue;
-    const at = Bun.file(join(EVIDENCE, f)).lastModified;
-    const d = new Date(at);
-    if (!newest || d > newest.at) {
-      try {
-        const j = (await Bun.file(join(EVIDENCE, f)).json()) as { verdict?: string };
-        newest = { file: f, at: d, verdict: j.verdict ?? "?" };
-      } catch {
-        /* ignore unreadable evidence */
-      }
+    const at = new Date(Bun.file(join(EVIDENCE, f)).lastModified);
+    try {
+      const j = (await Bun.file(join(EVIDENCE, f)).json()) as { verdict?: string };
+      const verdict = j.verdict ?? "?";
+      if (!newest || at > newest.at) newest = { at, verdict };
+      // A failed attempt on a bad branch does not mean the gate is unarmed. What matters is that it CAN pass,
+      // and how long ago it last did.
+      if (verdict === "pass" && (!newestPass || at > newestPass)) newestPass = at;
+    } catch {
+      /* ignore unreadable evidence */
     }
   }
   if (!newest) {
     add("evidence", "warn", "gate has never run for this repo — run `harbor gate` first");
-  } else {
+  } else if (!newestPass) {
     const ageMin = Math.round((Date.now() - newest.at.getTime()) / 60000);
+    add("evidence", "fail", `no passing run recorded (last was ${newest.verdict}, ${ageMin}m ago)`);
+  } else {
+    const ageMin = Math.round((Date.now() - newestPass.getTime()) / 60000);
     const stale = ageMin > maxAgeMin;
     add(
       "evidence",
-      newest.verdict === "pass" && !stale ? "ok" : stale ? "warn" : "fail",
-      `last ${newest.verdict} ${ageMin}m ago${stale ? ` (older than ${maxAgeMin}m — re-run before arming)` : ""}`,
+      stale ? "warn" : "ok",
+      `last pass ${ageMin}m ago${stale ? ` (older than ${maxAgeMin}m — re-run before arming)` : ""}${
+        newest.verdict === "fail" ? ` · a later attempt failed` : ""
+      }`,
     );
   }
 } else {

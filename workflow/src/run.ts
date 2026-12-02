@@ -503,9 +503,9 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   };
   await append(rec);
 
-  // 7. cleanup
+  // 7. cleanup. A dry run is a rehearsal: it never leaves a worktree behind, pass or fail.
   if (!o.keep) {
-    if (verdict === "pass") {
+    if (verdict === "pass" || o.dryRun) {
       await sh(o.repo, ["git", "worktree", "remove", "--force", wt]);
       log("→ worktree removed (branch kept; PR is the artifact)");
     } else {
