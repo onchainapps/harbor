@@ -1,6 +1,6 @@
 # 03-wire-guard — call the inbound guard at the server's message handler
 
-**Status:** ready
+**Status:** done
 **Size:** S
 **Depends on:** After #01
 
