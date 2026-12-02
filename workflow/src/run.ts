@@ -21,6 +21,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
 import { judgeLocal, parseSlice, section } from "./intake.ts";
+import { pickGate } from "./recipe.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -182,6 +183,17 @@ async function main(): Promise<number> {
   if (local) logWarn(`! --force: running a slice intake would reject (${local.reason})`);
 
   // 0b. the recipe: name (workflow/recipes/<name>.json) or path. bootstrap runs in a fresh worktree.
+  if (!o.recipe) {
+    // No recipe named? Use the repo's primary gate rather than running an agent and then having nothing to
+    // check it against. Refusing is better than a run whose verdict means nothing.
+    const g = await pickGate(o.repo);
+    if (!g) {
+      console.error(`run: no gate for ${o.repo} — 'harbor init --repo ${o.repo}' first. A run without a gate is a guess.`);
+      return 1;
+    }
+    o.recipe = g;
+    log(`→ gate: ${g} (primary for this repo)`);
+  }
   let bootstrap: string[] = [];
   let skills: string[] = [];
   if (o.recipe) {
@@ -256,7 +268,11 @@ async function main(): Promise<number> {
     return 1;
   }
   log(`→ worktree ${wt}  (branch ${branch} from ${o.base})`);
-  const mk = await sh(o.repo, ["git", "worktree", "add", ...(o.reuse ? [] : ["-b", branch]), wt, o.reuse ? branch : o.base]);
+  // A dry run gets a detached worktree: no branch means the rehearsal leaves nothing to collide with next time.
+  // (Before this, every dry run minted a `night/<slug>` branch and the next rehearsal died on "already exists".)
+  const mk = o.dryRun && !o.reuse
+    ? await sh(o.repo, ["git", "worktree", "add", "--detach", wt, o.base])
+    : await sh(o.repo, ["git", "worktree", "add", ...(o.reuse ? [] : ["-b", branch]), wt, o.reuse ? branch : o.base]);
   if (mk !== 0) {
     const exists = (await out(o.repo, ["git", "rev-parse", "--verify", "--quiet", branch])).code === 0;
     console.error("run: could not create worktree");
@@ -405,8 +421,15 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     wt,
     "--json",
   ];
-  const gateProc = Bun.spawn(["bun", ...verifyArgs], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+  const gateProc = Bun.spawn(["bun", ...verifyArgs], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+    // Gate steps get the base the run started from, so a slice can scope itself without guessing HEAD~1.
+    env: { ...process.env, HARBOR_BASE: baseSha, HARBOR_SLICE: slug, HARBOR_BRANCH: branch },
+  });
   const gateOut = await new Response(gateProc.stdout).text();
+  const gateErr = await new Response(gateProc.stderr).text();
   const gateExit = await gateProc.exited;
 
   let verdict: RunRecord["verdict"] = gateExit === 0 ? "pass" : "fail";
@@ -419,6 +442,10 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     digest = v.digest ?? digest;
   } catch {
     status = "unparseable-gate-output";
+    // Never swallow why. A gate that crashed and a gate that failed look identical from the outside otherwise.
+    const why = `${gateErr}\n${gateOut}`.split("\n").filter(Boolean).slice(0, 6).join("\n");
+    logWarn(`! the gate did not return JSON (exit ${gateExit}):`);
+    logWarn(why || "(no output at all)");
   }
   log(`→ gate: ${verdict} (${status}) ${digest}`);
 

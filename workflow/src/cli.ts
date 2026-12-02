@@ -98,6 +98,9 @@ async function main(): Promise<number> {
     case "merge":
       return run("merge.ts", rest);
 
+    case "watch":
+      return run("watch.ts", rest);
+
     case "init":
       return run("init.ts", rest);
 

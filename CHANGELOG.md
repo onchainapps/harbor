@@ -11,6 +11,28 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.7.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor watch --repo DIR [--profile] [--recipe] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]`**
+  — the loop, unattended: pick a slice → run it → merge it, then wait. Refuses to start unless `status` says READY
+  (an unattended loop on an unarmed repo is the worst case), stops after N consecutive failures instead of grinding
+  all night, and appends one line per cycle to `.harbor/watch.log` because stdout scrolls and evidence should not.
+- **Gate steps can see the run's context:** `HARBOR_BASE`, `HARBOR_SLICE`, `HARBOR_BRANCH` are exported to every
+  gate step, so a slice can scope itself (`git diff --name-only "$HARBOR_BASE"`) instead of guessing `HEAD~1`.
+
+### Fixed
+
+- **A dry run minted a `night/<slug>` branch**, so the next rehearsal died on "branch already exists". Dry runs now
+  use a detached worktree and leave nothing behind.
+- **`run` refused to run without a recipe but did not say which one.** With no `--recipe` it now resolves the repo's
+  `primary` gate, and refuses with the exact `harbor init` command when there is none.
+- **An unparseable gate result was reported without a reason.** It now prints the gate's own stderr — "verify:
+  --recipe is required" was invisible before this, which made a broken invocation look like a failing test.
+
 ## [0.6.1] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
