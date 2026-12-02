@@ -36,7 +36,7 @@ if (argv.includes("--help") || argv.includes("-h")) {
 }
 const repoArg = arg(argv, "--repo");
 const maxAgeMin = Number(arg(argv, "--max-age-min", "720"));
-const profile = arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "default";
+const profile = (arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "").trim() || "default";
 const exec = argv.includes("--exec");
 const json = argv.includes("--json");
 
