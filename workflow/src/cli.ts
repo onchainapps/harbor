@@ -44,6 +44,7 @@ function usage(): void {
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
+  harbor skill install [--profile <name>] [--global]
   harbor help
 
 Roots: ${ROOT}`);
@@ -77,6 +78,34 @@ async function main(): Promise<number> {
 
     case "init":
       return run("init.ts", rest);
+
+    case "skill": {
+      // Install the harbor skill into a profile so the agent finds it without being told.
+      const sub = rest[0];
+      if (sub !== "install") {
+        console.error("usage: harbor skill install [--profile <name>] [--global]");
+        return 2;
+      }
+      const prof = (() => {
+        const i = rest.indexOf("--profile");
+        return (i >= 0 ? rest[i + 1] : undefined)?.trim() || process.env.HERMES_PROFILE?.trim() || "default";
+      })();
+      const home = process.env.HOME ?? "";
+      const global = rest.includes("--global");
+      const target = global
+        ? join(home, ".hermes/skills/devops/harbor")
+        : join(home, ".hermes/profiles", prof, "skills/devops/harbor");
+      const source = join(ROOT, "skills/devops/harbor");
+      if (!existsSync(source)) {
+        console.error(`skill source missing: ${source}`);
+        return 1;
+      }
+      await mkdir(target, { recursive: true });
+      await Bun.write(join(target, "SKILL.md"), await Bun.file(join(source, "SKILL.md")).text());
+      console.log(`installed harbor skill → ${target}`);
+      console.log(`verify: hermes ${global ? "" : `-p ${prof} `}skills list | grep harbor`);
+      return 0;
+    }
 
     case "slices": {
       if (!existsSync(TASKS)) {

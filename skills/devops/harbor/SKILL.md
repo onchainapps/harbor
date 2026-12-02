@@ -1,0 +1,73 @@
+---
+name: harbor
+description: 'Verify work with the harbor gate before and after changing a repo. Use when a repo has .harbor/ or workflow/recipes/, when asked to "run the gate", "check it builds", "verify", or before opening a PR. The CLI is the source of truth; this skill is the trigger and the rules.'
+license: MIT
+metadata:
+  tags: "Verification, Gates, PR Workflow, Agent Discipline"
+  category: "devops"
+---
+
+# harbor
+
+harbor is a verification gate. It answers one question — **does this change still build and pass** — with a
+verdict a stranger could reproduce, and it records the evidence.
+
+**The CLI is the source of truth.** This skill tells you when to call it and what not to do. If the two ever
+disagree, believe `harbor help`, not this file.
+
+## When to use
+
+- The repo has `.harbor/`, or `workflow/recipes/*.json`, or a `harbor` binary is on PATH.
+- Someone says: run the gate, verify, check it builds, is it green.
+- Before you open a PR and before you claim anything is done.
+- Before your first edit, so you know what green looked like when you started.
+
+Do not use it on a repo with no recipe — that needs `harbor init` first, which is a human decision (see below).
+
+## The four commands
+
+```bash
+harbor doctor --repo <path> [--profile <name> --exec]   # is it armed? 0 = yes, 1 = no
+harbor gate <recipe>            # run it. 0 = pass, 1 = fail, 2 = usage
+harbor gate <recipe> --pr       # the same verdict, formatted for a PR body
+harbor intake [--json]          # what is queued, and why the rest is not
+```
+
+Read the exit code, not the prose. `--pr` output is what belongs in a PR description.
+
+## The four rules
+
+1. **Run the gate before your first edit** and paste the verdict. That is the baseline; without it you cannot
+   tell your breakage from someone else's.
+2. **Run it again after.** If it fails, fix the code. Never the test, never the recipe, never the gate.
+3. **A verdict you did not run is a claim.** "Tests pass" without a digest and a command is not a result.
+4. **What you may not touch:** `workflow/recipes/*.json`, `AGENTS.md`, `POINTERS.md`, and anything a recipe
+   lists under `protect`. A recipe defines what "done" means — an agent must not define its own acceptance.
+
+## Status words mean different things
+
+| status | means | your move |
+|---|---|---|
+| `passed` | green | proceed |
+| `failed` | the code is wrong | fix the code |
+| `timeout` | the step was killed | the environment is slow or hung — say so, do not retry blindly |
+| `tool-error` | exit 127 / command not found | a dependency is missing — **not** a failing test |
+
+## If the gate is slower than ~60s
+
+Say so and stop. Splitting a recipe (fast steps stay, bundle/e2e move to a `-full` recipe) is a human decision,
+because it changes what "done" means. Do not split it yourself.
+
+## If the repo has no recipe
+
+```bash
+harbor init --repo <path>          # detects stack + scripts, writes the recipe
+```
+
+That is also a human decision: run it only when asked, then report what it detected.
+
+## Going deeper
+
+- `AGENTS.md` in the harbor repo — the contract: modes, invariants, prohibitions.
+- `workflow/USAGE.md` — every command, recipe schema, adoption paths.
+- `workflow/LESSONS.md` — eight failures that shaped the rules above. Worth reading once.
