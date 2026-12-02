@@ -154,3 +154,18 @@ verify. Until (2) exists, read the PR body, not the exit code.
 **The real root cause underneath it**, worth keeping: boot in headless took **36.6s (webgl2) / 39.7s (webgpu)**
 against a **30s** ceiling. A timeout tuned as a hang detector became a correctness claim. Budgets get measured
 and env-overridable (`SMOKE_BOOT_MS`), never guessed.
+
+---
+
+## L9 · 2026-12-02 · Every commit had the same author, so "who wrote this" had no answer
+
+**What happened.** `git log` in `wild_west` showed 788 lines of protocol guards, a server wiring, a smoke fix —
+all authored `bakon`. Three of those commits came from `wildw_client`, two from a runner auto-commit, one from
+me fixing a boot budget by hand. Indistinguishable. The operator asked the obvious question: *are you building
+harbor or the game?* The repo could not answer it.
+
+**Why.** Agents run as the same OS user with the same git config. Author identity was inherited, not assigned.
+
+**The rule.** A run assigns identity: `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` = profile (`wildw_client
+@agent.local`), and the runner's own tidying commits are authored `harbor-runner`. Attribution is not politeness;
+it is the only way to audit which parts of a codebase no human has read yet. Shipped in `513c685`.
