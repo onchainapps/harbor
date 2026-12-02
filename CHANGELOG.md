@@ -11,6 +11,19 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.4.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor status [--repo DIR] [--profile NAME] [--json]`** — one command that answers "am I healthy enough to
+  run a slice": version and commits behind, armed or not with the blocking reason, queue depth and eligibility,
+  the last verdict for that repo with its age and digest, whether the skill is installed, and the ledger's
+  cost/accepted. Exit 0 ready, 1 not ready. Every check names its own fix.
+
+An agent that has never seen this repo should run `harbor status --repo <path>` first and nothing else.
+
 ## [0.3.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

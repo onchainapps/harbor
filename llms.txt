@@ -10,6 +10,7 @@
 
 ## Commands
 
+- `harbor status [--repo DIR] [--profile X] [--json]`: the one command an unfamiliar agent should run first — version, armed, queue depth, last verdict, skill installed, cost/accepted. Exit 0 ready, 1 not ready.
 - `harbor gate <recipe> [--pr] [--json]`: run a gate. Exit 0 pass, 1 fail, 2 usage.
 - `harbor init --repo <path> [--name slug] [--dry-run]`: detect a repo's typecheck/test commands and write its recipe. Exit 0 written, 1 nothing detected.
 - `harbor doctor --repo <path> [--json]`: is the repo armed. Exit 0 armed, 1 not armed.

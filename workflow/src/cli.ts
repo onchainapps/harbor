@@ -42,6 +42,7 @@ function usage(): void {
   console.log(`harbor — gate before loop, the loop never merges
 
   harbor gate [recipe] [--repo DIR] [--pr] [--json]
+  harbor status [--repo DIR] [--profile NAME] [--json]
   harbor init --repo DIR [--name slug] [--dry-run]
   harbor doctor --repo DIR [--json]
   harbor intake [--json] [--tasks DIR] [--pick N]
@@ -73,6 +74,9 @@ async function main(): Promise<number> {
 
     case "doctor":
       return run("doctor.ts", rest);
+
+    case "status":
+      return run("status.ts", rest);
 
     case "intake":
     case "queue":

@@ -74,7 +74,7 @@ export function summarise(rows: RunRecord[]): Summary {
   };
 }
 
-async function read(): Promise<RunRecord[]> {
+export async function readLedger(): Promise<RunRecord[]> {
   if (!existsSync(LEDGER)) return [];
   const text = await Bun.file(LEDGER).text();
   return text
@@ -122,7 +122,7 @@ if (import.meta.main) {
   }
 
   if (cmd === "report" || cmd === undefined) {
-    const rows = await read();
+    const rows = await readLedger();
     const s = summarise(rows);
     if (rest.includes("--json")) {
       console.log(JSON.stringify({ ledger: LEDGER, summary: s, rows }, null, 2));
