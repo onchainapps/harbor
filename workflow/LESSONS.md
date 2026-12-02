@@ -132,3 +132,25 @@ test that cannot pass, and the slice had told it to stop. Correct conclusion fro
 If it needs a token, an account, or a server started by hand, it is an integration harness, not a gate — and it
 belongs behind `timeout` with an explicit "expected to fail" note, never in the acceptance criteria of a slice
 that has nothing to do with auth.
+
+---
+
+## L8 · 2026-12-02 · The gate passed and the slice was not done
+
+**What happened.** Slice 02 ran to its 90-turn cap. `harbor gate` returned **PASS** (`75a71a26`, then
+`b933cd7d`) — while `bun run smoke`, the slice's actual acceptance criterion, still failed with a 30s
+`waitForFunction` timeout. The gate is typecheck-only, so "it types" was green while "it works" was red.
+
+**Why.** A recipe gate is the *floor*, not the acceptance. Slice acceptance can name things the gate does not
+run — and the runner reports the gate verdict, not the slice's.
+
+**What it cost.** Nothing this time, because the failure was read by hand. It would cost a bad merge the first
+time nobody looks.
+
+**The rule.** Two parts: (1) any acceptance criterion that matters belongs **in the recipe**, not only in prose;
+(2) the runner must not print `DONE — passed the gate` without naming which acceptance criteria it did **not**
+verify. Until (2) exists, read the PR body, not the exit code.
+
+**The real root cause underneath it**, worth keeping: boot in headless took **36.6s (webgl2) / 39.7s (webgpu)**
+against a **30s** ceiling. A timeout tuned as a hang detector became a correctness claim. Budgets get measured
+and env-overridable (`SMOKE_BOOT_MS`), never guessed.

@@ -1,6 +1,6 @@
 # 02-smoke-dev-ticket — smoke cannot connect: the zone now requires a ticket
 
-**Status:** ready
+**Status:** done
 **Size:** M
 **Depends on:** none
 
