@@ -13,6 +13,7 @@
  * Usage:
  *   bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900]
  *                             [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]
+ *                             [--max-cost-usd N]
  *
  * Exit: 0 ran to completion · 1 stopped on failures · 2 usage
  */
@@ -20,6 +21,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pickGate } from "./recipe.ts";
+import { readLedger, summarise } from "./ledger.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -68,7 +70,7 @@ async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N]",
     );
     return 2;
   }
@@ -91,6 +93,10 @@ async function main(): Promise<number> {
   const maxCycles = Number(arg(argv, "--cycles") ?? (once ? "1" : "0"));
   const intervalSec = Number(arg(argv, "--interval") ?? "900");
   const maxFailures = Number(arg(argv, "--max-failures") ?? "3");
+  // A loop that stops on failures but not on spend will happily run until the card declines. Ceiling is on the
+  // ledger's measured total, not on a guess.
+  const maxCostArg = arg(argv, "--max-cost-usd");
+  const maxCost = maxCostArg === undefined ? Infinity : Number(maxCostArg);
 
   // 1. Refuse to start unless the repo is ready. An unattended loop on an unarmed repo is the worst case.
   const st = await shJson(["bun", join(HERE, "status.ts"), "--repo", repo, "--profile", profile, "--json"]);
@@ -105,11 +111,20 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  logLine(`watch start · repo ${repo} · profile ${profile}${recipe ? ` · recipe ${recipe}` : ""} · interval ${intervalSec}s${dry ? " · DRY RUN" : ""}`);
+  logLine(`watch start · repo ${repo} · profile ${profile} · recipe ${recipe} · interval ${intervalSec}s${dry ? " · DRY RUN" : ""}${Number.isFinite(maxCost) ? ` · ceiling $${maxCost.toFixed(2)} this session` : ""}`);
+
+  const spend = async () => summarise(await readLedger()).totalCostUsd;
+  const baseline = await spend();
   let cycles = 0;
   let failures = 0;
 
   for (;;) {
+    // 1b. Spend ceiling, checked before any work starts so a cycle never begins it cannot afford.
+    const spent = (await spend()) - baseline;
+    if (spent >= maxCost) {
+      logLine(`watch stop · spend ceiling reached ($${spent.toFixed(4)} of $${maxCost.toFixed(2)} this session)`);
+      return 0;
+    }
     cycles++;
 
     // 2. Pick work. `intake --json` refuses ineligibles and names the reason for the rest.
@@ -126,7 +141,7 @@ async function main(): Promise<number> {
     }
 
     const slicePath = join(repo, "tasks", chosen.file);
-    logLine(`cycle ${cycles} · slice ${chosen.file}`);
+    logLine(`cycle ${cycles} · slice ${chosen.file}${Number.isFinite(maxCost) ? ` · spent so far $${spent.toFixed(4)}` : ""}`);
 
     // 3. Run it. `run` never merges and never pushes; it opens a branch and reports a verdict.
     const runArgs = ["bun", join(HERE, "run.ts"), "--repo", repo, "--slice", slicePath, "--profile", profile];
@@ -157,7 +172,7 @@ async function main(): Promise<number> {
     await sleep(intervalSec * 1000);
   }
 
-  logLine(`watch end · ${cycles} cycle(s)`);
+  logLine(`watch end · ${cycles} cycle(s) · session spend $${((await spend()) - baseline).toFixed(4)}`);
   return failures >= maxFailures ? 1 : 0;
 }
 

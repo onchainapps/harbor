@@ -13,7 +13,7 @@
 - `harbor status [--repo DIR] [--profile X] [--json]`: the one command an unfamiliar agent should run first — version, armed, queue depth, last verdict, skill installed, cost/accepted. Exit 0 ready, 1 not ready.
 - `harbor recipe list | show <name>`: every recipe, and the fully resolved one (following `extends`).
 - `harbor merge --repo DIR [--gate NAME] [--max N] [--dry-run]`: drain `night/*` branches into trunk, gate on the merged result, stop and revert at the first failure. Never pushes.
-- `harbor watch --repo DIR [--profile X] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]`: the unattended loop — pick → run → merge → wait. Refuses to start unarmed, stops after N consecutive failures, logs one line per cycle to `.harbor/watch.log`.
+- `harbor watch --repo DIR [--profile X] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N]`: the unattended loop — pick → run → merge → wait. Refuses to start unarmed, stops after N consecutive failures, honours `--max-cost-usd` measured from the ledger, logs one line per cycle to `.harbor/watch.log`.
 - `harbor run … --json`: one object on stdout (verdict, status, digest, tokens, costUsd, branch, worktree), everything human on stderr.
 - `harbor gate <recipe> [--pr] [--json]`: run a gate. Exit 0 pass, 1 fail, 2 usage.
 - `harbor init --repo <path> [--name slug] [--dry-run]`: detect a repo's typecheck/test commands and write its recipe. Exit 0 written, 1 nothing detected.

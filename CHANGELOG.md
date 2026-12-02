@@ -11,6 +11,21 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.8.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor watch --max-cost-usd N`** — a spend ceiling for the session, measured from the ledger rather than
+  estimated. Checked *before* each cycle, so a cycle never starts that the session cannot afford, and reported in
+  the per-cycle log line. Without it a loop stops on failures but keeps spending.
+
+### Verified
+
+`--max-cost-usd 0` stops before doing any work (`spend ceiling reached ($0.0000 of $0.00 this session)`);
+`--max-cost-usd 5` runs a cycle and reports `session spend $0.0000`.
+
 ## [0.7.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
