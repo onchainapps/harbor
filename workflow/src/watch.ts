@@ -83,6 +83,7 @@ async function main(): Promise<number> {
   const profile = (arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "").trim() || "default";
   // No --recipe? Use the repo's primary gate. A watch loop with no gate is a merge button on a timer.
   const recipe = arg(argv, "--recipe") ?? (await pickGate(repo)) ?? "";
+  const agentOverride = arg(argv, "--agent") ?? "";
   if (!recipe) {
     console.error(`watch: no gate for ${repo} — run 'harbor init --repo ${repo}' first`);
     return 1;
@@ -127,6 +128,18 @@ async function main(): Promise<number> {
     }
     cycles++;
 
+    // 2a. Drain first. A previous cycle may have left a branch unmerged; leaving it there while starting new
+    //     work is how branches pile up faster than a human can look at them.
+    if (!noMerge && !dry) {
+      const drainArgs = ["bun", join(HERE, "merge.ts"), "--repo", repo];
+      if (recipe) drainArgs.push("--gate", recipe);
+      const drainCode = await sh(drainArgs);
+      if (drainCode !== 0) {
+        logLine(`watch stop · a pending branch does not pass the gate — clear it before new work starts`);
+        return 1;
+      }
+    }
+
     // 2. Pick work. `intake --json` refuses ineligibles and names the reason for the rest.
     const q = await shJson(["bun", join(HERE, "intake.ts"), "--repo", repo, "--json"]);
     const qq = q.json as { chosen?: { file: string; title: string } | null } | null;
@@ -146,6 +159,7 @@ async function main(): Promise<number> {
     // 3. Run it. `run` never merges and never pushes; it opens a branch and reports a verdict.
     const runArgs = ["bun", join(HERE, "run.ts"), "--repo", repo, "--slice", slicePath, "--profile", profile];
     if (recipe) runArgs.push("--recipe", recipe);
+    if (agentOverride) runArgs.push("--agent", agentOverride);
     if (dry) runArgs.push("--dry-run");
     const runCode = await sh(runArgs);
 

@@ -50,6 +50,8 @@ interface Opts {
   reuse: boolean;
   strict: boolean;
   json: boolean;
+  /** Override the agent with an arbitrary command (stub/script). Used to test the loop without an LLM. */
+  agent: string;
 }
 
 function parse(): Opts {
@@ -83,6 +85,7 @@ function parse(): Opts {
     reuse: argv.includes("--reuse"),
     strict: argv.includes("--strict"),
     json: argv.includes("--json"),
+    agent: argv.includes("--agent") ? (arg("--agent") ?? "") : "",
   };
 }
 
@@ -250,12 +253,16 @@ async function main(): Promise<number> {
     }
   }
 
-  // 1. refuse to work on a protected branch
+  // 1. the trunk is the *right* place to stand. The run always creates its own branch in its own worktree, so
+  //    "HEAD is main" is normal, not dangerous — refusing it made the loop unusable on a repo sitting on trunk.
+  //    What must be refused is `--reuse` pointing at a protected branch: that would commit straight to trunk.
   const ref = await out(o.repo, ["git", "rev-parse", "--abbrev-ref", "HEAD"]);
-  if (["main", "master", "trunk"].includes(ref.text)) {
-    console.error(`run: refusing to work on '${ref.text}' — check out the canonical branch first`);
+  const onProtected = ["main", "master", "trunk"].includes(ref.text);
+  if (o.reuse && onProtected) {
+    console.error(`run: --reuse with '${ref.text}' checked out would commit to the trunk — refusing`);
     return 1;
   }
+  if (onProtected) log(`→ branching from ${ref.text} (the run never commits to it)`);
 
   // 2. worktree isolation
   const wt = join(o.repo, ".worktrees/night", slug);
@@ -327,13 +334,23 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   if (o.dryRun) {
     log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
-    log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
+    log(
+      o.agent
+        ? `→ agent: STUB ${o.agent.slice(0, 60)}${o.agent.length > 60 ? "…" : ""}`
+        : `→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`,
+    );
     // NOTE: --no-restore-cwd is rejected by the gateway ("Unsupported gateway CLI options"), and --in is the
     // documented mechanism ("the gateway keeps the session's frozen cwd"). Isolation is therefore enforced by
     // the prompt header below plus the wrong-tree check after the run, not by a flag.
     const cmd = ["hermes", "-z", prompt, "--in", wt];
     if (o.profile) cmd.push("-p", o.profile);
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
+    // A stub agent is how the loop gets tested without a model. The prompt still goes to a file, so a stub can
+    // read the same thing a real agent would: this is the seam that makes run/watch/merge deterministically testable.
+    const promptPath = join(ROOT, ".harbor", `prompt-${slug}.md`);
+    await mkdir(join(ROOT, ".harbor"), { recursive: true });
+    await Bun.write(promptPath, prompt);
+    const agentCmd = o.agent ? ["bash", "-lc", o.agent] : cmd;
     // Usage is the ledger's headline number; without it cost-per-accepted-change is a fiction.
     const usagePath = join(ROOT, ".harbor", `usage-${slug}.json`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
@@ -347,7 +364,12 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       GIT_COMMITTER_NAME: agentName,
       GIT_COMMITTER_EMAIL: `${agentName}@agent.local`,
     };
-    const ran = await shCaptured(wt, cmd, agentEnv);
+    const ran = await shCaptured(wt, agentCmd, {
+      ...agentEnv,
+      HARBOR_PROMPT_FILE: promptPath,
+      HARBOR_WORKTREE: wt,
+      HARBOR_SLICE: slug,
+    });
     agentOk = ran.code === 0;
     lastAgentText = ran.text;
     if (existsSync(usagePath)) {

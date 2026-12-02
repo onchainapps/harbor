@@ -57,9 +57,21 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const dirty = await git(repo, ["status", "--porcelain"]);
+  // The queue, worktrees and evidence live inside the repo by design. They are not "uncommitted work" and must
+  // not block a merge — `tasks/` is untracked in every repo until someone commits it.
+  const dirty = await git(repo, [
+    "status",
+    "--porcelain",
+    "--untracked-files=normal",
+    "--",
+    ".",
+    ":(exclude)tasks",
+    ":(exclude).worktrees",
+    ":(exclude).harbor",
+  ]);
   if (dirty.out) {
     console.error("merge: working tree is dirty — commit or stash first. Refusing to merge over uncommitted work.");
+    console.error(dirty.out.split("\n").slice(0, 4).join("\n"));
     return 1;
   }
 

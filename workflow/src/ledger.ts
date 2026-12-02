@@ -74,6 +74,11 @@ export function summarise(rows: RunRecord[]): Summary {
   };
 }
 
+function money(v: number): string {
+  // A run that costs $0.0006 is not "$0.00" — rounding small numbers to two places is how a ledger lies quietly.
+  return `$${v > 0 && v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`;
+}
+
 export async function readLedger(): Promise<RunRecord[]> {
   if (!existsSync(LEDGER)) return [];
   const text = await Bun.file(LEDGER).text();
@@ -137,14 +142,14 @@ if (import.meta.main) {
     console.log(`  runs            ${s.runs}`);
     console.log(`  gate passed     ${s.passed}   failed ${s.failed}`);
     console.log(`  merged          ${s.merged}   rejected ${s.rejected}   pending ${s.pending}`);
-    console.log(`  spend           $${s.totalCostUsd.toFixed(2)}   gate time ${mins} min`);
+    console.log(`  spend           ${money(s.totalCostUsd)}   gate time ${mins} min`);
     console.log(
-      `  cost/accepted   ${s.costPerAcceptedChange === null ? "n/a (nothing merged yet)" : `$${s.costPerAcceptedChange.toFixed(2)}`}`,
+      `  cost/accepted   ${s.costPerAcceptedChange === null ? "n/a (nothing merged yet)" : money(s.costPerAcceptedChange)}`,
     );
     console.log("\n  slice                          verdict  review     cost     digest");
     for (const r of rows.slice(-12)) {
       console.log(
-        `  ${r.slice.slice(0, 28).padEnd(30)} ${r.verdict.padEnd(8)} ${(r.review ?? "pending").padEnd(10)} ${`$${(r.costUsd ?? 0).toFixed(2)}`.padEnd(8)} ${r.digest ?? "-"}`,
+        `  ${r.slice.slice(0, 28).padEnd(30)} ${r.verdict.padEnd(8)} ${(r.review ?? "pending").padEnd(10)} ${money(r.costUsd ?? 0).padEnd(8)} ${r.digest ?? "-"}`,
       );
     }
     process.exit(0);

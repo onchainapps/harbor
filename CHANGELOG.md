@@ -11,6 +11,42 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.9.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`run --agent <cmd>` / `watch --agent <cmd>`** — swap the model for any command. The prompt still goes to a
+  file (`HARBOR_PROMPT_FILE`), so a stub can read exactly what an agent would. This is the seam that makes the
+  whole loop testable without spending a token.
+- **`watch` drains before it works.** At the top of each cycle it merges any `night/*` branch a previous cycle
+  left behind, and **stops** if one does not pass — instead of stacking new branches on top of an unmerged one.
+
+### Fixed
+
+- **`run` refused to start when the repo was on `main`.** That is the correct place for the checkout to sit: the
+  run always creates its own branch inside its own worktree. It now only refuses `--reuse` against a trunk branch,
+  which is the case that could actually commit to trunk. Without this the loop could not run on a repo sitting on
+  its trunk — the normal state.
+- **`merge` treated the queue as uncommitted work.** `tasks/`, `.worktrees/` and `.harbor/` live inside the repo
+  by design; an untracked `tasks/` blocked every merge forever. They are excluded from the dirty check, and the
+  offending paths are printed when it does refuse.
+- **`ledger` rounded a $0.0006 run to `$0.00`.** Small costs print to four decimals; a ledger that says zero for a
+  non-zero run is a ledger that lies quietly.
+
+### Verified end to end
+
+A full unattended cycle on a scratch repo, **with a real model**, for **$0.0006**:
+
+```
+merge: nothing to merge — no 'night/*' branches ahead of main
+cycle 1 · slice 01-make-out · gate pass 17ae6d20 · merge ok
+out.txt: PRESENT   →   f2f6362 merge night/01-make-out
+```
+
+That is the first live `watch` cycle: pick → run → gate → merge, with no human in it.
+
 ## [0.8.1] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill is the thing
