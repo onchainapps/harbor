@@ -11,6 +11,7 @@
 ## Commands
 
 - `harbor gate <recipe> [--pr] [--json]`: run a gate. Exit 0 pass, 1 fail, 2 usage.
+- `harbor init --repo <path> [--name slug] [--dry-run]`: detect a repo's typecheck/test commands and write its recipe. Exit 0 written, 1 nothing detected.
 - `harbor doctor --repo <path> [--json]`: is the repo armed. Exit 0 armed, 1 not armed.
 - `harbor intake [--json] [--pick N]`: which slice is eligible and why the rest are not. Exit 0/1.
 - `harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]`: one slice end to end — worktree, agent, gate, PR, ledger. Exit 0 gated, 1 stopped.

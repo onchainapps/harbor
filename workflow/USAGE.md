@@ -103,6 +103,7 @@ harbor help
 | `harbor gate <recipe> --json` | full verdict object on stdout | same |
 | `harbor gate <recipe> --pr` | markdown block for a PR body: table + failing tail + evidence path | same |
 | `harbor doctor --repo <path>` | is this repo armed — gate exists, ran recently, skills present, deny hook present | 0 armed · 1 not armed |
+| `harbor init --repo <path> [--name slug] [--dry-run]` | detect typecheck/test/build and write the recipe; creates `.harbor/` | 0 written · 1 nothing detected |
 | `harbor doctor --repo <path> --json` | same, machine readable | same |
 | `harbor intake [--json] [--tasks DIR] [--pick N]` | which slice is eligible, and why everything else is not | 0 eligible · 1 none |
 | `harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--keep]` | one slice: worktree → agent → gate → PR → ledger | 0 gated · 1 stopped |
@@ -169,21 +170,13 @@ nightly (`my-repo-bundle`). `doctor` resolves this by name length, so the conven
 
 ## 5. Putting it on another project
 
-### Path A — use it in place (5 minutes, works today)
+### Path A — use it in place (3 commands, works today)
 
-Nothing to install. harbor is repo-agnostic; a project is a recipe file.
+Nothing to install. harbor is repo-agnostic; a project is a recipe file, and `init` writes one.
 
 ```bash
-# 1. write the recipe — the only required step
-cat > workflow/recipes/my-app.json <<'JSON'
-{
-  "name": "my-app",
-  "repo": "/abs/path/to/my-app",
-  "protect": ["tests/held-out/"],
-  "steps": [{ "id": "check", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
-            { "id": "test",  "cmd": "bun test",         "timeoutSec": 600 }]
-}
-JSON
+# 1. write the recipe — detection, not guesswork
+harbor init --repo /abs/path/to/my-app          # ... --dry-run to see it first
 
 # 2. is it armed?
 harbor doctor --repo /abs/path/to/my-app

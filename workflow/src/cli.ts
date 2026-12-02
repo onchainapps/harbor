@@ -36,6 +36,7 @@ function usage(): void {
   console.log(`harbor — gate before loop, the loop never merges
 
   harbor gate [recipe] [--repo DIR] [--pr] [--json]
+  harbor init --repo DIR [--name slug] [--dry-run]
   harbor doctor --repo DIR [--json]
   harbor intake [--json] [--tasks DIR] [--pick N]
   harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
@@ -73,6 +74,9 @@ async function main(): Promise<number> {
 
     case "run":
       return run("run.ts", rest);
+
+    case "init":
+      return run("init.ts", rest);
 
     case "slices": {
       if (!existsSync(TASKS)) {
