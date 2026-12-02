@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to harbor. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning: [SemVer](https://semver.org/). Every entry says what an **agent using harbor** has to do about it.
+
+- **PATCH** — bugfix, no behaviour change: `harbor upgrade`, nothing else.
+- **MINOR** — new command or flag: `harbor upgrade`, then `harbor skill install --profile <name>` to refresh the skill.
+- **MAJOR** — a recipe, exit code, or file contract changes: read the entry, then re-check your recipes by hand.
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.2.0] — 2026-12-02
+
+First tagged release. Everything below landed in the first two days of use against a real repo
+(`wild_west/client`, a Babylon.js game) — four slices taken from "the gate is closed" to "merged, costed,
+attributed".
+
+### Added
+
+- **`harbor gate <recipe>`** — the gate. Ordered shell steps, four status words (`passed` / `failed` /
+  `timeout` / `tool-error`), content-addressed evidence in `.harbor/evidence/`, exit 0 / 1 / 2.
+- **Held-out guard** — `protect` paths in a recipe fail the gate *before* any command runs, checking both the
+  committed diff and the untracked set. An agent cannot weaken the test that grades it.
+- **`harbor doctor --repo <path> [--profile X --exec]`** — ARMED / NOT ARMED with reasons: recipe exists, gate ran
+  recently, skills present, deny hook **wired** into the profile (not merely present), optionally that the hook
+  passes its own test.
+- **`harbor intake`** — the queue refuses work: not ready, XL, no acceptance criteria, no file boundary, unmet
+  dependency. Each refusal states its reason.
+- **`harbor run`** — one slice end to end: worktree → agent (one headless turn) → gate → land → ledger. Never
+  merges. Flags: `--dry-run`, `--keep`, `--force`, `--no-push`, `--reuse`, `--strict`, `--recipe`, `--profile`.
+- **`harbor ledger`** — `runs.jsonl` plus cost per accepted change, counting failed attempts.
+- **`harbor init`** — detects a repo's package manager, typecheck/test scripts, base branch (`main` vs `master`),
+  and bootstrap command; writes the recipe.
+- **`harbor skill install [--profile X] [--global]`** — installs `skills/devops/harbor` into a profile so an agent
+  finds the gate without being told.
+- **`harbor version` / `harbor upgrade`** — version, HEAD, and how far behind origin; upgrade fast-forwards only.
+- **Slice-declared gate steps** — a `## Gate` section in a slice merges extra commands into the recipe, so
+  acceptance is executed rather than written down.
+- Recipes: `mirror-trader`, `wild-west-client` (fast), `wild-west-boot` (typecheck + smoke), `wild-west-client-bundle`.
+
+### Changed
+
+- `run` sets `GIT_AUTHOR_*` / `GIT_COMMITTER_*` to the profile (`wildw_client@agent.local`) and attributes its own
+  tidying commits to `harbor-runner`. Before this, every commit looked like the operator's.
+- `run` links the source repo's `.hermes` into the worktree and preflights every recipe skill (`repo` / `profile` /
+  `missing`) instead of letting the harness die on `unknown_skill`.
+- `run` distinguishes infrastructure failures from empty work: `provider-unavailable`, `skill-unavailable`,
+  `quota`, `wrong-tree`, `no-work`.
+- `run` records token usage and cost from `hermes --usage-file` into the ledger.
+
+### Fixed
+
+- `HEAD..HEAD` is always zero commits — the base is resolved to a SHA before the worktree exists.
+- A worktree is born empty: recipes carry `bootstrap`, and `run` executes it before the agent.
+- `--no-restore-cwd` is rejected by the gateway and made the agent fail instantly; removed.
+- A slice `## Gate` line written in markdown backticks parsed as the step id `-types`; backticks stripped.
+- `doctor` reported ARMED on file presence alone (issue #1); now checks wiring, behaviour, and drift.
+
+### Known limits
+
+- No merge queue. Deliberate: nothing to queue until a gate vetoes something real.
+- `tasks/` is global to the clone — one queue per harbor checkout.
+- No bwrap sandboxing: worktrees isolate files, not syscalls.
+- No typed replay/read-set. Unnecessary at one slice per night.
+
+## [0.1.0] — unreleased
+
+Never tagged. The pre-release state: gate, guard, and doctor only.

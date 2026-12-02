@@ -41,6 +41,8 @@ harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligi
 harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
+harbor version                         # version · HEAD · commits behind origin
+harbor upgrade                         # fetch + fast-forward + reinstall deps
 harbor slices                          # 0
 harbor new <slug> "<title>"            # 0 created · 1 exists
 harbor lesson "<what happened; cost; rule>"

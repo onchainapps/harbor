@@ -45,6 +45,8 @@ function usage(): void {
   harbor new <slug> "<title>"
   harbor lesson "<text>"
   harbor skill install [--profile <name>] [--global]
+  harbor version
+  harbor upgrade
   harbor help
 
 Roots: ${ROOT}`);
@@ -79,8 +81,64 @@ async function main(): Promise<number> {
     case "init":
       return run("init.ts", rest);
 
+    case "version":
+    case "--version":
+    case "-v": {
+      const pkg = (await Bun.file(join(ROOT, "package.json")).json()) as { version?: string };
+      const head = await new Response(
+        Bun.spawn(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], { stdout: "pipe", stderr: "pipe" }).stdout,
+      ).text();
+      const behind = await new Response(
+        Bun.spawn(["git", "-C", ROOT, "rev-list", "--count", "HEAD..origin/main"], {
+          stdout: "pipe",
+          stderr: "pipe",
+        }).stdout,
+      ).text();
+      const n = Number(behind.trim());
+      console.log(`harbor ${pkg.version ?? "0.0.0"} (${head.trim() || "no git"})`);
+      console.log(`root: ${ROOT}`);
+      if (Number.isFinite(n) && n > 0) {
+        console.log(`\n${n} commit(s) behind origin/main — run \`harbor upgrade\``);
+      } else {
+        console.log("up to date with the last fetch (run `harbor upgrade` to fetch and pull)");
+      }
+      return 0;
+    }
+
+    case "upgrade": {
+      // What an agent should run when CHANGELOG says something changed. Deliberately boring: fetch, count,
+      // fast-forward, reinstall, remind about the skill. No merge commits, no rebase, no cleverness.
+      const run = async (cmd: string[]) => {
+        const p = Bun.spawn(cmd, { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+        const text = await new Response(p.stdout).text();
+        const err = await new Response(p.stderr).text();
+        return { code: await p.exited, text: `${text}${err}`.trim() };
+      };
+      const before = (await run(["git", "rev-parse", "--short", "HEAD"])).text;
+      await run(["git", "fetch", "--quiet", "origin"]);
+      const behind = Number((await run(["git", "rev-list", "--count", "HEAD..origin/main"])).text || "0");
+      if (!Number.isFinite(behind) || behind === 0) {
+        console.log(`harbor is up to date (${before})`);
+        return 0;
+      }
+      console.log(`${behind} commit(s) behind origin/main — fast-forwarding`);
+      const pull = await run(["git", "pull", "--ff-only", "--quiet"]);
+      if (pull.code !== 0) {
+        console.error("upgrade refused: not a fast-forward. Resolve by hand — do not force.");
+        console.error(pull.text.split("\n").slice(0, 3).join("\n"));
+        return 1;
+      }
+      const after = (await run(["git", "rev-parse", "--short", "HEAD"])).text;
+      if (existsSync(join(ROOT, "bun.lock"))) await run(["bun", "install", "--frozen-lockfile"]);
+      const log = await run(["git", "log", "--oneline", `--format=%h %s`, `${before}..${after}`]);
+      console.log(`${before} → ${after}`);
+      for (const line of log.text.split("\n").filter(Boolean).slice(0, 12)) console.log(`  ${line}`);
+      console.log("\nread CHANGELOG.md if the version changed, then re-install the skill:");
+      console.log("  harbor skill install --profile <name>");
+      return 0;
+    }
+
     case "skill": {
-      // Install the harbor skill into a profile so the agent finds it without being told.
       const sub = rest[0];
       if (sub !== "install") {
         console.error("usage: harbor skill install [--profile <name>] [--global]");

@@ -16,9 +16,18 @@
 - `harbor intake [--json] [--pick N]`: which slice is eligible and why the rest are not. Exit 0/1.
 - `harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]`: one slice end to end — worktree, agent, gate, PR, ledger. Exit 0 gated, 1 stopped.
 - `harbor ledger [report]`: runs, verdicts, spend, cost per accepted change.
+- `harbor version`: version, HEAD sha, commits behind origin/main.
+- `harbor upgrade`: fetch, fast-forward only, reinstall deps, list what changed. Refuses on a non-fast-forward.
+- `harbor skill install [--profile X] [--global]`: install the harbor skill into a profile.
 - `harbor slices`: list the queue in `tasks/`.
 - `harbor new <slug> "<title>"`: create a slice from `workflow/templates/slice.md`.
 - `harbor lesson "<text>"`: append to `workflow/LESSONS.md`.
+
+## Releases
+
+- [CHANGELOG.md](CHANGELOG.md): every version, classified as PATCH (upgrade only), MINOR (upgrade + reinstall skill), or MAJOR (read the entry, re-check your recipes).
+- Tags: `git tag --list` in the clone, or the GitHub releases page.
+- Staying current: `harbor version` says how far behind you are; `harbor upgrade` fast-forwards and lists what changed.
 
 ## The gate
 
