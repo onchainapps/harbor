@@ -269,6 +269,8 @@ async function main(): Promise<number> {
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
+  let tokensUsed = 0;
+  let costUsd = 0;
   if (o.dryRun) {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
@@ -279,9 +281,30 @@ async function main(): Promise<number> {
     const cmd = ["hermes", "-z", prompt, "--in", wt, "--no-restore-cwd"];
     if (o.profile) cmd.push("-p", o.profile);
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
+    // Usage is the ledger's headline number; without it cost-per-accepted-change is a fiction.
+    const usagePath = join(ROOT, ".harbor", `usage-${slug}.json`);
+    await mkdir(join(ROOT, ".harbor"), { recursive: true });
+    cmd.push("--usage-file", usagePath);
     const ran = await shCaptured(wt, cmd);
     agentOk = ran.code === 0;
     lastAgentText = ran.text;
+    if (existsSync(usagePath)) {
+      try {
+        const u = (await Bun.file(usagePath).json()) as {
+          total_tokens?: number;
+          estimated_cost_usd?: number;
+          input_tokens?: number;
+          output_tokens?: number;
+        };
+        tokensUsed = u.total_tokens ?? 0;
+        costUsd = u.estimated_cost_usd ?? 0;
+        console.log(
+          `→ usage: ${tokensUsed} tokens (in ${u.input_tokens ?? "?"} / out ${u.output_tokens ?? "?"}) · $${costUsd.toFixed(4)}`,
+        );
+      } catch {
+        console.warn("! usage file present but unreadable — ledger will record 0");
+      }
+    }
     if (!agentOk) {
       // Distinguish infrastructure from the slice. These read identically as "exit non-zero" otherwise, and
       // the difference decides whether you retry, fix your config, or rewrite the task.
@@ -417,6 +440,8 @@ async function main(): Promise<number> {
     status,
     digest,
     ms: Date.now() - started,
+    ...(tokensUsed ? { tokens: tokensUsed } : {}),
+    ...(costUsd ? { costUsd } : {}),
     ...(pr ? { pr } : {}),
     review: "pending",
   };
