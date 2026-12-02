@@ -13,14 +13,14 @@ repos. Four slices have been through it; three are merged.
 | | |
 |---|---|
 | repo | https://github.com/onchainapps/harbor (private) |
-| HEAD | `463cf88` · 37 commits · six tagged releases (v0.2.0 → v0.6.1) |
-| code | 2,922 lines TypeScript across 14 source files · zero runtime dependencies |
+| HEAD | 45 commits · 11 tagged releases (v0.2.0 → v0.9.1) |
+| code | 3,190 lines TypeScript · zero runtime dependencies |
 | docs | 16 files + an installable skill (`skills/devops/harbor`) + CHANGELOG |
 | tests | 39 pass, 0 fail (9 fetch · 5 guard · 14 queue · 8 recipe · 3 ledger/locate) |
-| commands | gate · status · doctor · init · intake · slices · new · run · **watch** · merge · recipe · queue migrate · ledger · skill · version · upgrade · lesson |
+| commands | gate · status · doctor · init · intake · slices · new · run · watch · merge · recipe · queue migrate · ledger · skill · version · upgrade · lesson |
 | recipes | 4, three of them one `extends` chain (`wild-west-boot` and `-bundle` inherit `wild-west-client`) |
-| evidence | 236 verdict records |
-| ledger | 24 runs · 12 passed · 12 failed · 6 merged · $0.03 spend |
+| evidence | 298 verdict records |
+| ledger | 40 runs · 21 passed · 19 failed · 7 merged · $0.03 spend · **cost/accepted $0.0039** |
 | open issues | 0 |
 
 ## 2. What actually works (each verified, with the command that proves it)
