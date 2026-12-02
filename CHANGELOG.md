@@ -11,6 +11,17 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.8.1] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill is the thing
+that changed.
+
+### Changed
+
+- **The skill was rewritten for 0.8.x.** It still described the "four commands" of 0.2.0. It now opens with
+  `harbor status` (one command that names its own fixes), covers slices and eligibility, states that `watch` and
+  `merge` belong to the operator, and points at this changelog for what an upgrade requires.
+
 ## [0.8.0] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
