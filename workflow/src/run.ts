@@ -20,7 +20,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
-import { judgeLocal, parseSlice } from "./intake.ts";
+import { judgeLocal, parseSlice, section } from "./intake.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -38,6 +38,8 @@ interface Opts {
   keep: boolean;
   force: boolean;
   noPush: boolean;
+  reuse: boolean;
+  strict: boolean;
 }
 
 function parse(): Opts {
@@ -68,6 +70,8 @@ function parse(): Opts {
     keep: argv.includes("--keep"),
     force: argv.includes("--force"),
     noPush: argv.includes("--no-push"),
+    reuse: argv.includes("--reuse"),
+    strict: argv.includes("--strict"),
   };
 }
 
@@ -180,6 +184,33 @@ async function main(): Promise<number> {
     else console.log(`→ skill ${s}: repo-local, will resolve from the worktree cwd`);
   }
 
+  // 0d. arming check. A run on an unarmed repo is a run whose guardrails are assumptions.
+  {
+    const prof = o.profile || "default";
+    const d = Bun.spawnSync(["bun", join(HERE, "doctor.ts"), "--repo", o.repo, "--profile", prof, "--json"], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      const report = JSON.parse(new TextDecoder().decode(d.stdout)) as {
+        armed: boolean;
+        checks: { id: string; level: string; detail: string }[];
+      };
+      if (!report.armed) {
+        const fails = report.checks.filter((c) => c.level === "fail");
+        console.warn(`! not armed for profile '${prof}': ${fails.map((f) => `${f.id} (${f.detail})`).join("; ")}`);
+        if (o.strict) {
+          console.error("  --strict: refusing to run on an unarmed repo.");
+          return 1;
+        }
+      } else {
+        console.log(`→ doctor: ARMED for profile '${prof}'`);
+      }
+    } catch {
+      console.warn("! doctor could not be parsed — continuing without the arming check");
+    }
+  }
+
   // 1. refuse to work on a protected branch
   const ref = await out(o.repo, ["git", "rev-parse", "--abbrev-ref", "HEAD"]);
   if (["main", "master", "trunk"].includes(ref.text)) {
@@ -198,9 +229,13 @@ async function main(): Promise<number> {
     return 1;
   }
   console.log(`→ worktree ${wt}  (branch ${branch} from ${o.base})`);
-  const mk = await sh(o.repo, ["git", "worktree", "add", "-b", branch, wt, o.base]);
+  const mk = await sh(o.repo, ["git", "worktree", "add", ...(o.reuse ? [] : ["-b", branch]), wt, o.reuse ? branch : o.base]);
   if (mk !== 0) {
+    const exists = (await out(o.repo, ["git", "rev-parse", "--verify", "--quiet", branch])).code === 0;
     console.error("run: could not create worktree");
+    if (exists && !o.reuse) {
+      console.error(`  branch '${branch}' already exists — pass --reuse to continue on it, or delete it first.`);
+    }
     return 1;
   }
 
@@ -234,12 +269,14 @@ async function main(): Promise<number> {
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
-
   if (o.dryRun) {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
     console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
-    const cmd = ["hermes", "-z", prompt, "--in", wt];
+    // --no-restore-cwd is load-bearing: without it the profile restores its previous working directory and the
+    // agent works in whatever tree it used last, silently defeating worktree isolation. That happened: the agent
+    // committed three times in `client/` (a leftover checkout) while `run.ts` reported "no work" in the worktree.
+    const cmd = ["hermes", "-z", prompt, "--in", wt, "--no-restore-cwd"];
     if (o.profile) cmd.push("-p", o.profile);
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
     const ran = await shCaptured(wt, cmd);
@@ -265,9 +302,36 @@ async function main(): Promise<number> {
   }
 
   // 4. the gate — this is the only thing that decides pass/fail
+  // A slice may name extra gate steps in a `## Gate` section. Those run IN the gate, not as prose, which is the
+  // fix for L8: "acceptance the gate does not run" is acceptance nobody checks.
+  let recipeForGate = o.recipe;
+  {
+    const gateLines = section(sliceText, "Gate")
+      .split("\n")
+      .map((l) => l.replace(/^\s*[-*]\s*/, "").trim())
+      .filter((l) => l && !l.startsWith(">"));
+    if (gateLines.length && o.recipe) {
+      const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
+      if (existsSync(rp)) {
+        const base = (await Bun.file(rp).json()) as { steps: { id: string; cmd: string }[] } & Record<string, unknown>;
+        const extra = gateLines.map((line, i) => {
+          const [maybeId, ...rest] = line.split(":");
+          const cmd = rest.length ? rest.join(":").trim() : line;
+          return { id: (rest.length ? maybeId : `slice-${i + 1}`).replace(/[^\w.-]/g, "-"), cmd, timeoutSec: 600 };
+        });
+        const merged = { ...base, name: `${base.name}-slice`, steps: [...base.steps, ...extra] };
+        const tmp = join(ROOT, ".harbor", `gate-${slug}.json`);
+        await mkdir(join(ROOT, ".harbor"), { recursive: true });
+        await Bun.write(tmp, JSON.stringify(merged, null, 2));
+        recipeForGate = tmp;
+        console.log(`→ gate: +${extra.length} slice step(s) from ## Gate`);
+      }
+    }
+  }
+
   const verifyArgs = [
     VERIFY,
-    ...(o.recipe ? ["--recipe", o.recipe] : []),
+    ...(recipeForGate ? ["--recipe", recipeForGate] : []),
     "--repo",
     wt,
     "--json",
@@ -312,9 +376,18 @@ async function main(): Promise<number> {
           verdict = "fail";
           status = infraFailure;
         } else {
-          console.warn("! the branch has no commits — the agent produced nothing");
-          verdict = "fail";
-          status = "no-work";
+          // Did it work somewhere else? A restored cwd is invisible from here, but the source repo moving is not.
+          const elsewhere = await out(o.repo, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
+          if (Number(elsewhere.text) > 0) {
+            console.warn("! the agent committed in the SOURCE repo, not in this worktree — wrong tree");
+            console.warn(`  isolation failed: it worked in ${o.repo}, on ${ref.text}`);
+            verdict = "fail";
+            status = "wrong-tree";
+          } else {
+            console.warn("! the branch has no commits — the agent produced nothing");
+            verdict = "fail";
+            status = "no-work";
+          }
         }
       }
     }

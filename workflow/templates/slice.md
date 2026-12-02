@@ -32,6 +32,14 @@ Mechanical, reproducible criteria only.
 - **May create/modify:** `src/…`, `tests/…`
 - **Must not touch:** `package.json`, CI, schema, `POLICY.md`, anything another agent owns
 
+## Gate
+
+Extra gate steps for this slice, `id: command` per line. These run inside the gate, which is the only way an
+acceptance criterion is actually checked. Leave empty if the repo recipe already covers acceptance.
+
+- `types: bunx tsc --noEmit`
+- `unit: bun test tests/some-file.test.ts`
+
 ## Loaded skills
 
 - `<skill>`: why this slice needs it

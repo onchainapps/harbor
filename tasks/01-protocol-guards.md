@@ -1,8 +1,13 @@
 # 01-protocol-guards — runtime guards on inbound protocol messages
 
 **Status:** ready
-**Size:** S
+**Size:** M
 **Depends on:** none
+
+> **Resumed 2026-12-02.** The first run committed `shared/protocol-guards.ts` and
+> `tests/protocol-guards.test.ts` but did it in the *wrong checkout* (`client/`, a leftover tree — the profile
+> restored its cwd). Those commits are cherry-picked onto `night/01-protocol-guards` here. The suite runs
+> **50 pass / 1 fail**: the guard knows 10 of the 28 message types the server dispatches. Finish the coverage.
 
 ## Task
 
@@ -21,9 +26,16 @@ that assumes fields exist. Pure functions only — no rendering, no scene graph,
 ## Acceptance
 
 1. `bunx tsc --noEmit` exits 0.
-2. New `tests/protocol-guards.test.ts` covers: valid message passes; unknown `type` rejected with a reason;
-   missing required field rejected; the guard returns a result rather than throwing.
-3. No regression: `bun test` still passes.
+2. A new `tests/protocol-guards.test.ts` covers: valid message passes, unknown `type` is rejected with a reason,
+   missing required field is rejected, and the guard returns rather than throws.
+3. **Coverage is complete:** every type the server dispatches on (`grep 'parsed.type ===' server/index.ts`, 28 at
+   the time of writing) appears in `INBOUND_TYPES`, and the guard adds none the server cannot route.
+4. No existing test regresses: `bun test` still passes.
+
+## Gate
+
+- `types: bunx tsc --noEmit`
+- `guards: bun test tests/protocol-guards.test.ts`
 
 ## Files
 
