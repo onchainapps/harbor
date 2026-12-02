@@ -341,7 +341,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   {
     const gateLines = section(sliceText, "Gate")
       .split("\n")
-      .map((l) => l.replace(/^\s*[-*]\s*/, "").trim())
+      .map((l) => l.replace(/^\s*[-*]\s*/, "").replace(/`/g, "").trim())
       .filter((l) => l && !l.startsWith(">"));
     if (gateLines.length && o.recipe) {
       const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
