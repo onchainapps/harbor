@@ -1,7 +1,7 @@
 # 02-smoke-dev-ticket — smoke cannot connect: the zone now requires a ticket
 
 **Status:** ready
-**Size:** S
+**Size:** M
 **Depends on:** none
 
 ## Task
@@ -53,14 +53,17 @@ Environment is fine. The only blocker is credentials.
 
 ## Decisions for the human
 
-**One, and it must be answered before the agent starts:** should smoke mint a real ticket through the normal
-account path, or should the server accept a test-only ticket behind an explicit env flag?
+**DECIDED 2026-12-01 — option A: mint a real ticket through the normal account path.**
+No test-only flag, no auth bypass, nothing that has to be remembered before a deploy. If smoke needs an account
+and a character, the smoke driver seeds them the same way a player would, through whatever the normal path is.
 
-- Minting for real: no production risk, but smoke needs an account row and a character.
-- Test-only flag: smaller change, but it is a new auth bypass and the flag's name is now part of the security
-  surface.
+Consequences the implementation must respect:
 
-If this is unanswered, stop and ask. Do not pick silently.
+1. `server/index.ts` auth logic stays **unchanged** — if you find yourself adding a branch to the upgrade handler,
+   you have taken option B by accident. Stop.
+2. Whatever creates the account/character must be idempotent: smoke runs many times a day and must not leak rows.
+3. The ticket must expire like any other ticket. Do not mint one with an infinite lifetime for convenience.
+4. If seeding is impossible without touching production auth, **stop and report** — do not improvise a bypass.
 
 ---
 

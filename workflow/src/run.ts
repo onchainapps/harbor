@@ -87,6 +87,19 @@ async function out(cwd: string, cmd: string[]): Promise<{ code: number; text: st
   return { code: await p.exited, text: text.trim() };
 }
 
+/**
+ * Run a command, stream it to the console AND keep the text. The agent's own output is the only evidence of
+ * *why* it failed — a provider outage, a missing skill, and an empty turn all exit non-zero and otherwise look
+ * identical from the outside.
+ */
+async function shCaptured(cwd: string, cmd: string[]): Promise<{ code: number; text: string }> {
+  const p = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
+  const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  process.stdout.write(o);
+  process.stderr.write(e);
+  return { code: await p.exited, text: `${o}\n${e}` };
+}
+
 function slugOf(slicePath: string): string {
   return slicePath.split("/").pop()!.replace(/\.md$/, "");
 }
@@ -219,6 +232,8 @@ async function main(): Promise<number> {
   // 3. the agent
   const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${sliceText}`;
   let agentOk = true;
+  let infraFailure: string | null = null;
+  let lastAgentText = "";
 
   if (o.dryRun) {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
@@ -227,8 +242,26 @@ async function main(): Promise<number> {
     const cmd = ["hermes", "-z", prompt, "--in", wt];
     if (o.profile) cmd.push("-p", o.profile);
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
-    agentOk = (await sh(wt, cmd)) === 0;
-    if (!agentOk) console.log("! agent exited non-zero — continuing to the gate, the code may still be good");
+    const ran = await shCaptured(wt, cmd);
+    agentOk = ran.code === 0;
+    lastAgentText = ran.text;
+    if (!agentOk) {
+      // Distinguish infrastructure from the slice. These read identically as "exit non-zero" otherwise, and
+      // the difference decides whether you retry, fix your config, or rewrite the task.
+      const t = lastAgentText ?? "";
+      if (/didn't respond in time|Connection error|temporarily unavailable|ECONNREFUSED|Provider said/i.test(t)) {
+        infraFailure = "provider-unavailable";
+      } else if (/unknown_skill|Skill .* not found/i.test(t)) {
+        infraFailure = "skill-unavailable";
+      } else if (/rate limit|quota|402|429/i.test(t)) {
+        infraFailure = "quota";
+      }
+      console.log(
+        infraFailure
+          ? `! agent could not run: ${infraFailure} — infrastructure, not the slice`
+          : "! agent exited non-zero — continuing to the gate, the code may still be good",
+      );
+    }
   }
 
   // 4. the gate — this is the only thing that decides pass/fail
@@ -274,9 +307,15 @@ async function main(): Promise<number> {
     } else {
       const commits = await out(wt, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
       if (commits.text === "0") {
-        console.warn("! the branch has no commits — the agent produced nothing");
-        verdict = "fail";
-        status = "no-work";
+        if (infraFailure) {
+          console.warn(`! the agent never ran: ${infraFailure}`);
+          verdict = "fail";
+          status = infraFailure;
+        } else {
+          console.warn("! the branch has no commits — the agent produced nothing");
+          verdict = "fail";
+          status = "no-work";
+        }
       }
     }
   }
