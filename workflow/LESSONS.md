@@ -56,3 +56,54 @@ touches build config, so it belongs to a human with a merge gate.
 
 **The rule.** Audit for existing gates before building one. A second deny list is a second thing to keep in
 sync, and the drift shows up as an agent that is blocked in one harness and not another.
+
+---
+
+## L4 · 2026-12-01 · A worktree is born without the repo's agent config
+
+**What happened.** First live `harbor run` on `wild_west`. The recipe asked for
+`skills: ["task-kickoff-brief"]`, and the agent turn died instantly:
+`→ agent: hermes -z <prompt> --in <worktree> skills task-kickoff-brief` → `Error: unknown_skill`.
+
+**Why.** `client/.hermes/` (9 skills + the deny hook) is **untracked**, so a fresh worktree has none of it. And
+`--skills` resolves profile/hub skills, not repo-local ones — those are only discovered from the cwd.
+
+**What it cost.** One wasted agent invocation (87 seconds), and it would have produced a worktree running with
+no deny hook at all — the exact "loop runs naked" failure.
+
+**The rule.** Two parts, both shipped: (1) `run.ts` links the source repo's `.hermes` into the worktree when it
+exists, and (2) it preflights every recipe skill — repo-local, profile, or missing — and refuses to start the
+agent on `missing`. **The real fix is tracking `.hermes/skills` and `.hermes/hooks` in git**, which is also what
+makes handover portable.
+
+---
+
+## L5 · 2026-12-01 · `HEAD..HEAD` is always zero commits
+
+**What happened.** Second live run did the work correctly — one-line fix, clean commit `e5ab2f9`, a PR body with
+the gate verdict and smoke status — and `run.ts` still reported
+`! the branch has no commits — the agent produced nothing · STOPPED — no-work`.
+
+**Why.** The default `--base` is `HEAD`, a *moving label*. The post-run check ran
+`git rev-list --count HEAD..HEAD`, which is 0 by definition. The run's own work looked like its absence.
+
+**What it cost.** ~11 minutes of agent time reported as a failure, one wrong ledger row, and a false
+"the agent produced nothing" that would have taught us to distrust a working loop.
+
+**The rule.** Resolve the base to a **SHA** before creating the worktree and compare against that. Never diff
+against a symbolic ref you chose as a default. Verified after the fix: `rev-list --count 834a568..HEAD = 1`.
+
+---
+
+## L6 · 2026-12-01 · The agent chased a gate step the slice had ruled out of scope
+
+**What happened.** Slice 00 acceptance said smoke "may fail later for an unrelated reason — record where it
+stops, do not chase it". The agent ran `bun run smoke`, which spawned Vite and Playwright, and spent **~11
+minutes** on it before producing the right answer anyway.
+
+**Why.** Prose instructions to *not* do something are weaker than a bound. "Do not chase it" has no failure
+signal; `timeout 90` does.
+
+**The rule.** Every acceptance criterion that runs a slow or flaky command carries a **time budget and a retry
+count** in the criterion itself. Slice 00 now reads: "run it at most once, with `timeout 90` … do not retry, do
+not debug it."

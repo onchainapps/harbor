@@ -10,10 +10,7 @@
   "bootstrap": [
     "bun install --frozen-lockfile"
   ],
-  "skills": [
-    "task-kickoff-brief"
-  ],
-  "notes": "FAST gate for the loop \u2014 typecheck only. Measured 2026-12-01 on branch wt/play @834a568: tsc 15.6s. This is the gate every slice must pass. The bundle step is deliberately NOT here: `vite build` measured 509.7s (8.5 min, 45M dist, sourcemap:true, Babylon core), 33x the typecheck, and it would make the loop unusable. Full gate lives in wild-west-client-bundle.json (pre-merge/nightly). WebGL smoke stays manual: `bun run smoke:webgl`.",
+  "notes": "FAST gate for the loop \u2014 typecheck only. Measured 2026-12-01 on branch wt/play @834a568: tsc 15.6s. This is the gate every slice must pass. The bundle step is deliberately NOT here: `vite build` measured 509.7s (8.5 min, 45M dist, sourcemap:true, Babylon core), 33x the typecheck, and it would make the loop unusable. Full gate lives in wild-west-client-bundle.json (pre-merge/nightly). WebGL smoke stays manual: `bun run smoke:webgl`. Skills are NOT passed: task-kickoff-brief lives in client/.hermes/skills, which is untracked, so a worktree cannot see it. run.ts preflights this and refuses rather than burning an agent turn on 'Error: unknown_skill'. Re-add once .hermes is tracked.",
   "steps": [
     {
       "id": "typecheck",

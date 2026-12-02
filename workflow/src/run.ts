@@ -37,6 +37,7 @@ interface Opts {
   dryRun: boolean;
   keep: boolean;
   force: boolean;
+  noPush: boolean;
 }
 
 function parse(): Opts {
@@ -66,6 +67,7 @@ function parse(): Opts {
     dryRun: argv.includes("--dry-run"),
     keep: argv.includes("--keep"),
     force: argv.includes("--force"),
+    noPush: argv.includes("--no-push"),
   };
 }
 
@@ -87,6 +89,21 @@ async function out(cwd: string, cmd: string[]): Promise<{ code: number; text: st
 
 function slugOf(slicePath: string): string {
   return slicePath.split("/").pop()!.replace(/\.md$/, "");
+}
+
+/* ------------------------------------------------------------------ main */
+
+/** Where a skill can resolve from. Repo-local skills are discovered by cwd; profile skills by `--skills`. */
+function resolveSkill(name: string, repo: string, profile: string): "repo" | "profile" | "missing" {
+  const home = process.env.HOME ?? "";
+  const repoSkill = join(repo, ".hermes/skills", name, "SKILL.md");
+  if (existsSync(repoSkill)) return "repo";
+  const paths = [
+    join(home, ".hermes/skills", name, "SKILL.md"),
+    profile ? join(home, ".hermes/profiles", profile, "skills", name, "SKILL.md") : "",
+    join(home, ".hermes/profiles/default/skills", name, "SKILL.md"),
+  ].filter(Boolean);
+  return paths.some((p) => existsSync(p)) ? "profile" : "missing";
 }
 
 async function main(): Promise<number> {
@@ -134,6 +151,22 @@ async function main(): Promise<number> {
     }
   }
 
+  // 0c. preflight the skills. `--skills` only resolves profile/hub skills; a repo-local skill is discovered
+  //     from the cwd, which is why 2c links .hermes into the worktree. An unresolvable skill aborts the whole
+  //     agent turn at the harness ("Error: unknown_skill"), so it must be caught here, not after the worktree
+  //     is built. Learned the hard way on the first live run.
+  const passSkills: string[] = [];
+  for (const s of skills) {
+    const where = resolveSkill(s, o.repo, o.profile);
+    if (where === "missing") {
+      console.error(`run: skill '${s}' is not installed (checked the repo, your profile, and the hub)`);
+      console.error("     install it, drop it from the recipe, or run without it. Not starting the agent.");
+      return 1;
+    }
+    if (where === "profile") passSkills.push(s);
+    else console.log(`→ skill ${s}: repo-local, will resolve from the worktree cwd`);
+  }
+
   // 1. refuse to work on a protected branch
   const ref = await out(o.repo, ["git", "rev-parse", "--abbrev-ref", "HEAD"]);
   if (["main", "master", "trunk"].includes(ref.text)) {
@@ -143,6 +176,9 @@ async function main(): Promise<number> {
 
   // 2. worktree isolation
   const wt = join(o.repo, ".worktrees/night", slug);
+  // Resolve the base ONCE. `--base HEAD` is a moving label; comparing against it later gives `HEAD..HEAD`,
+  // which is always zero commits — that bug made a perfectly good run report "the agent produced nothing".
+  const baseSha = (await out(o.repo, ["git", "rev-parse", o.base])).text || "HEAD";
   await mkdir(join(o.repo, ".worktrees/night"), { recursive: true });
   if (existsSync(wt)) {
     console.error(`run: worktree already exists: ${wt} (remove it, or use --keep next time)`);
@@ -155,8 +191,9 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  // 2b. a worktree is born empty: no node_modules, no .env, no installed deps. Bootstrap it, or the gate
-  //     fails for a reason that has nothing to do with the agent's work.
+  // 2b. a worktree is born empty: no node_modules, no .env, no installed deps — and no .hermes, which is
+  //     where the repo's skills and deny hook live. Bootstrap it, or the gate fails for a reason that has
+  //     nothing to do with the agent's work.
   if (bootstrap.length) {
     for (const cmd of bootstrap) {
       console.log(`→ bootstrap: ${cmd}`);
@@ -170,6 +207,15 @@ async function main(): Promise<number> {
     console.warn("! no bootstrap in the recipe — if the repo needs deps, the gate will fail for the wrong reason");
   }
 
+  // 2c. carry the repo's agent config into the worktree. `.hermes/` is usually untracked, so a worktree gets
+  //     no skills and no deny hook. Linking the source repo's copy is the difference between "the loop follows
+  //     the repo's rules" and "the loop runs naked".
+  const srcHermes = join(o.repo, ".hermes");
+  if (existsSync(srcHermes) && !existsSync(join(wt, ".hermes"))) {
+    await sh(wt, ["ln", "-s", srcHermes, join(wt, ".hermes")]);
+    console.log("→ linked .hermes (skills + hooks) into the worktree");
+  }
+
   // 3. the agent
   const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${sliceText}`;
   let agentOk = true;
@@ -177,10 +223,10 @@ async function main(): Promise<number> {
   if (o.dryRun) {
     console.log("→ agent: SKIPPED (--dry-run); prompt length would be", prompt.length, "chars");
   } else {
-    console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${skills.length ? ` skills ${skills.join(",")}` : ""}`);
+    console.log(`→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`);
     const cmd = ["hermes", "-z", prompt, "--in", wt];
     if (o.profile) cmd.push("-p", o.profile);
-    if (skills.length) cmd.push("--skills", skills.join(","));
+    if (passSkills.length) cmd.push("--skills", passSkills.join(","));
     agentOk = (await sh(wt, cmd)) === 0;
     if (!agentOk) console.log("! agent exited non-zero — continuing to the gate, the code may still be good");
   }
@@ -212,15 +258,32 @@ async function main(): Promise<number> {
 
   // 5. land it (never merge, never main)
   let pr = "";
+  const remotes = await out(wt, ["git", "remote"]);
+  const hasRemote = remotes.text.trim().length > 0;
+  const canPush = !o.noPush && hasRemote;
+
+  if (!hasRemote) {
+    console.warn("! no git remote in this repo — branch stays local: no push, no PR");
+  }
+
   if (verdict === "pass" && !o.dryRun) {
     const dirty = await out(wt, ["git", "status", "--porcelain"]);
     if (dirty.text) {
       await sh(wt, ["git", "add", "-A"]);
       await sh(wt, ["git", "commit", "-m", `night/${slug}: work from the run (agent left it uncommitted)`]);
+    } else {
+      const commits = await out(wt, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
+      if (commits.text === "0") {
+        console.warn("! the branch has no commits — the agent produced nothing");
+        verdict = "fail";
+        status = "no-work";
+      }
     }
+  }
+
+  if (verdict === "pass" && !o.dryRun && canPush) {
     if ((await sh(wt, ["git", "push", "-u", "origin", branch])) !== 0) {
       console.log("! push failed — branch is local only");
-      verdict = "fail";
       status = "push-failed";
     } else {
       const body = `Gate: ${verdict} (${status}) ${digest}\n\nSlice: ${o.slice}\n`;
@@ -228,6 +291,9 @@ async function main(): Promise<number> {
       pr = prOut.text.split("\n").find((l) => l.startsWith("https://")) ?? "";
       if (pr) console.log(`→ pr: ${pr}`);
     }
+  } else if (verdict === "pass" && !o.dryRun) {
+    status = "passed-local-only";
+    console.log(`→ local only: review with \`git -C ${o.repo} log --oneline ${baseSha.slice(0, 8)}..${branch}\``);
   }
 
   // 6. ledger
