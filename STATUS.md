@@ -17,7 +17,7 @@ repos. Four slices have been through it; three are merged.
 | code | 2,922 lines TypeScript across 14 source files · zero runtime dependencies |
 | docs | 16 files + an installable skill (`skills/devops/harbor`) + CHANGELOG |
 | tests | 39 pass, 0 fail (9 fetch · 5 guard · 14 queue · 8 recipe · 3 ledger/locate) |
-| commands | gate · status · doctor · init · intake · slices · new · run · merge · recipe · queue migrate · ledger · skill · version · upgrade · lesson |
+| commands | gate · status · doctor · init · intake · slices · new · run · **watch** · merge · recipe · queue migrate · ledger · skill · version · upgrade · lesson |
 | recipes | 4, three of them one `extends` chain (`wild-west-boot` and `-bundle` inherit `wild-west-client`) |
 | evidence | 236 verdict records |
 | ledger | 24 runs · 12 passed · 12 failed · 6 merged · $0.03 spend |
