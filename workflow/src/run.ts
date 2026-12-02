@@ -96,8 +96,17 @@ async function out(cwd: string, cmd: string[]): Promise<{ code: number; text: st
  * *why* it failed — a provider outage, a missing skill, and an empty turn all exit non-zero and otherwise look
  * identical from the outside.
  */
-async function shCaptured(cwd: string, cmd: string[]): Promise<{ code: number; text: string }> {
-  const p = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
+async function shCaptured(
+  cwd: string,
+  cmd: string[],
+  env?: Record<string, string>,
+): Promise<{ code: number; text: string }> {
+  const p = Bun.spawn(cmd, {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ...(env ?? {}) },
+  });
   const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   process.stdout.write(o);
   process.stderr.write(e);
@@ -295,7 +304,16 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     const usagePath = join(ROOT, ".harbor", `usage-${slug}.json`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
     cmd.push("--usage-file", usagePath);
-    const ran = await shCaptured(wt, cmd);
+    // Attribution. Every commit in this repo was authored by the same OS user, so `git log` could not tell an
+    // agent's work from the operator's. Give the agent its own identity for the duration of the run.
+    const agentName = o.profile || "harbor-agent";
+    const agentEnv = {
+      GIT_AUTHOR_NAME: agentName,
+      GIT_AUTHOR_EMAIL: `${agentName}@agent.local`,
+      GIT_COMMITTER_NAME: agentName,
+      GIT_COMMITTER_EMAIL: `${agentName}@agent.local`,
+    };
+    const ran = await shCaptured(wt, cmd, agentEnv);
     agentOk = ran.code === 0;
     lastAgentText = ran.text;
     if (existsSync(usagePath)) {
@@ -400,7 +418,17 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     const dirty = await out(wt, ["git", "status", "--porcelain"]);
     if (dirty.text) {
       await sh(wt, ["git", "add", "-A"]);
-      await sh(wt, ["git", "commit", "-m", `night/${slug}: work from the run (agent left it uncommitted)`]);
+      // Attribute the runner's own tidying to the runner, not to the operator.
+      await shCaptured(
+        wt,
+        ["git", "commit", "-m", `night/${slug}: work from the run (agent left it uncommitted)`],
+        {
+          GIT_AUTHOR_NAME: "harbor-runner",
+          GIT_AUTHOR_EMAIL: "harbor-runner@agent.local",
+          GIT_COMMITTER_NAME: "harbor-runner",
+          GIT_COMMITTER_EMAIL: "harbor-runner@agent.local",
+        },
+      );
     } else {
       const commits = await out(wt, ["git", "rev-list", "--count", `${baseSha}..HEAD`]);
       if (commits.text === "0") {
