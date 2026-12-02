@@ -1,6 +1,6 @@
 ---
 name: harbor
-description: 'Verify work with the harbor gate before and after changing a repo. Use when a repo has .harbor/ or workflow/recipes/, when asked to "run the gate", "check it builds", "verify", or before opening a PR. The CLI is the source of truth; this skill is the trigger and the rules.'
+description: 'Verify work with the harbor gate before and after changing a repo. Use when a repo has .harbor/ or tasks/*.md, when asked to "run the gate", "check it builds", "verify", "status", or before opening a PR. The CLI is the source of truth; this skill is the trigger and the rules.'
 license: MIT
 metadata:
   tags: "Verification, Gates, PR Workflow, Agent Discipline"
@@ -13,24 +13,33 @@ harbor is a verification gate. It answers one question — **does this change st
 verdict a stranger could reproduce, and it records the evidence.
 
 **The CLI is the source of truth.** This skill tells you when to call it and what not to do. If the two ever
-disagree, believe `harbor help`, not this file.
+disagree, believe `harbor help` (or `harbor version`), not this file.
 
-## When to use
+## Start here, always
 
-- The repo has `.harbor/`, or `workflow/recipes/*.json`, or a `harbor` binary is on PATH.
-- Someone says: run the gate, verify, check it builds, is it green.
+```bash
+harbor status --repo <path> --profile <name>
+```
+
+One command: is the repo armed, is work queued, did the gate last pass and when, is the skill installed, what does
+a merged change cost. Exit 0 = ready. If it is not ready it names the failing check **and its fix**. Cheaper than
+discovering the problem mid-task.
+
+## When harbor is relevant
+
+- The repo has `.harbor/`, `tasks/*.md`, or a `harbor` binary is on PATH.
+- Someone says: run the gate, verify, check it builds, is it green, what's the status.
 - Before you open a PR and before you claim anything is done.
 - Before your first edit, so you know what green looked like when you started.
 
 Do not use it on a repo with no recipe — that needs `harbor init` first, which is a human decision (see below).
 
-## The four commands
+## The gate
 
 ```bash
-harbor doctor --repo <path> [--profile <name> --exec]   # is it armed? 0 = yes, 1 = no
 harbor gate <recipe>            # run it. 0 = pass, 1 = fail, 2 = usage
 harbor gate <recipe> --pr       # the same verdict, formatted for a PR body
-harbor intake [--json]          # what is queued, and why the rest is not
+harbor intake --repo <path>     # what is queued, and why the rest is not
 ```
 
 Read the exit code, not the prose. `--pr` output is what belongs in a PR description.
@@ -53,6 +62,16 @@ Read the exit code, not the prose. `--pr` output is what belongs in a PR descrip
 | `timeout` | the step was killed | the environment is slow or hung — say so, do not retry blindly |
 | `tool-error` | exit 127 / command not found | a dependency is missing — **not** a failing test |
 
+## Slices
+
+Work comes from `<repo>/tasks/*.md`. `harbor slices --repo <path> --json` lists them; `harbor intake --repo <path>`
+says which are eligible and why the rest are not. A slice that is not eligible is not yours to start.
+
+## Commands you should NOT run
+
+`harbor watch` and `harbor merge` belong to the operator — they merge code. If you think one is needed, say so
+and stop; do not run it.
+
 ## If the gate is slower than ~60s
 
 Say so and stop. Splitting a recipe (fast steps stay, bundle/e2e move to a `-full` recipe) is a human decision,
@@ -66,8 +85,14 @@ harbor init --repo <path>          # detects stack + scripts, writes the recipe
 
 That is also a human decision: run it only when asked, then report what it detected.
 
+## Staying current
+
+`harbor version` says how far behind origin you are; `harbor upgrade` fast-forwards and refuses anything else.
+After a MINOR or MAJOR bump, `harbor skill install --profile <name>` refreshes this file. `CHANGELOG.md` classifies
+every release by what you have to do about it.
+
 ## Going deeper
 
 - `AGENTS.md` in the harbor repo — the contract: modes, invariants, prohibitions.
 - `workflow/USAGE.md` — every command, recipe schema, adoption paths.
-- `workflow/LESSONS.md` — eight failures that shaped the rules above. Worth reading once.
+- `workflow/LESSONS.md` — nine failures that shaped the rules above. Worth reading once.
