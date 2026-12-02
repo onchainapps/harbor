@@ -18,7 +18,7 @@
  * Exit: 0 ran to completion · 1 stopped on failures · 2 usage
  */
 
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pickGate } from "./recipe.ts";
 import { readLedger, summarise } from "./ledger.ts";
@@ -99,15 +99,55 @@ async function main(): Promise<number> {
   const maxCostArg = arg(argv, "--max-cost-usd");
   const maxCost = maxCostArg === undefined ? Infinity : Number(maxCostArg);
 
+  // 1. One watch per repo. The queue is per-repo, so the lock is too: two loops would pick the same slice,
+  //    fight over the same branch name, and interleave merges. A stale pid (crashed loop) is reclaimed.
+  const lock = join(repo, ".harbor/watch.lock");
+  mkdirSync(join(repo, ".harbor"), { recursive: true });
+  if (existsSync(lock)) {
+    const held = Number(readFileSync(lock, "utf8").trim() || "0");
+    const alive = held > 0 && (() => {
+      try {
+        process.kill(held, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    if (alive) {
+      console.error(`watch: another loop is already running on ${repo} (pid ${held}).`);
+      console.error(`      one watch per repo — a second would pick the same slice and race the same branch.`);
+      return 1;
+    }
+    console.error(`watch: reclaiming stale lock from pid ${held} (not running)`);
+  }
+  writeFileSync(lock, `${process.pid}\n`);
+  const release = () => {
+    try {
+      if (readFileSync(lock, "utf8").trim() === String(process.pid)) unlinkSync(lock);
+    } catch {
+      /* already gone */
+    }
+  };
+  process.on("exit", release);
+  process.on("SIGINT", () => {
+    release();
+    process.exit(130);
+  });
+  process.on("SIGTERM", () => {
+    release();
+    process.exit(143);
+  });
+
   // 1. Refuse to start unless the repo is ready. An unattended loop on an unarmed repo is the worst case.
   const st = await shJson(["bun", join(HERE, "status.ts"), "--repo", repo, "--profile", profile, "--json"]);
-  const s = st.json as { ready?: boolean; blocking?: { id: string; detail: string }[]; queue?: { eligible: number } } | null;
+  const s = st.json as { armed?: boolean; ready?: boolean; blocking?: { id: string; detail: string }[] } | null;
   if (!s) {
     console.error("watch: could not read status — refusing to start blind");
     return 1;
   }
-  if (!s.ready) {
-    console.error("watch: repo is NOT READY — refusing to start an unattended loop.");
+  // Armed, not "ready right now": an empty queue is a normal state for a long-running loop, not a reason to die.
+  if (s.armed === false) {
+    console.error("watch: repo is NOT ARMED — refusing to start an unattended loop.");
     for (const b of s.blocking ?? []) console.error(`  ✗ ${b.id}: ${b.detail}`);
     return 1;
   }

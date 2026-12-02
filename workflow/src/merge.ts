@@ -35,6 +35,30 @@ async function git(repo: string, args: string[]): Promise<{ code: number; out: s
   return { code: await p.exited, out: `${o}${e}`.trim() };
 }
 
+/**
+ * A merged slice is a finished slice. Without this the queue serves the same card every cycle and the loop
+ * redoes work it already merged — the single worst failure mode an unattended loop can have.
+ */
+async function markDone(repo: string, slug: string): Promise<boolean> {
+  const file = join(repo, "tasks", `${slug}.md`);
+  if (!existsSync(file)) return false;
+  const text = await Bun.file(file).text();
+  if (!/\*\*Status:\*\*\s*ready/i.test(text)) return false;
+  await Bun.write(file, text.replace(/\*\*Status:\*\*\s*ready/i, "**Status:** done"));
+  await git(repo, [
+    "-c",
+    "user.name=harbor-runner",
+    "-c",
+    "user.email=harbor-runner@agent.local",
+    "commit",
+    "-qam",
+    `tasks: ${slug} merged`,
+    "--",
+    `tasks/${slug}.md`,
+  ]);
+  return true;
+}
+
 async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -147,7 +171,9 @@ async function main(): Promise<number> {
     }
 
     const sha = (await git(repo, ["rev-parse", "--short", "HEAD"])).out;
-    console.log(`  gate passed (${digest}) → ${sha}`);
+    const slug = branch.replace(/^night\//, "");
+    const closed = await markDone(repo, slug);
+    console.log(`  gate passed (${digest}) → ${sha}${closed ? " · slice marked done" : ""}`);
     await append({ slice: branch.replace(/^night\//, ""), recipe: gateName, repo, verdict: "pass", status: "merged", digest, review: "merged" });
     merged++;
   }

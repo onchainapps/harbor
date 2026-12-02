@@ -11,6 +11,29 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.9.2] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Fixed
+
+- **A merged slice was never marked done.** The queue served the same card every cycle: the loop redid work it had
+  already merged. `merge` now flips `**Status:** ready` to `done` on a successful merge and commits that as
+  `harbor-runner` — the single worst failure mode an unattended loop can have, and it was live.
+- **`watch` refused to start when the queue was empty.** An empty queue is a normal state for a long-running loop,
+  not a disarm. It now checks `armed` rather than `ready`; "nothing eligible" is logged and the cycle ends.
+- **Two loops on one repo would race.** The lock is per repo (`<repo>/.harbor/watch.lock`): a second `watch`
+  refuses with the holder's pid, a stale pid from a crashed loop is reclaimed, and the lock is released on
+  SIGINT/SIGTERM.
+
+### Verified
+
+- Lock: second instance → `another loop is already running on <repo> (pid ...)`; dead pid → `reclaiming stale lock`;
+  kill → lock removed.
+- Slice closure: `gate passed → ffcce24 · slice marked done`, slice file flips to `done`, next cycle reports
+  `nothing eligible — queue is empty or blocked`.
+- Empty queue: `watch --once` starts, drains, finds nothing, ends cleanly instead of refusing.
+
 ## [0.9.1] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
