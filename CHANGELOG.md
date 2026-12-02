@@ -11,6 +11,29 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.3.0] — 2026-12-02
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **Per-repo queues.** `harbor new`, `harbor slices`, and `harbor intake` take `--repo DIR`; the queue is then
+  `<repo>/tasks/`, created on demand. `--repo` is authoritative: it never silently falls back to harbor's own
+  queue, because that fallback is how two projects end up sharing one.
+- `harbor slices --json` — machine-readable queue (`{ tasksDir, slices: [{ file, status, size, title }] }`), so an
+  agent can parse instead of scrape.
+
+### Changed
+
+- `harbor slices` now prints the resolved queue path in its header. If you were parsing the old header, read
+  `--json` instead.
+
+### Known limits
+
+- No merge queue. Deliberate: nothing to queue until a gate vetoes something real.
+- No bwrap sandboxing: worktrees isolate files, not syscalls.
+- No typed replay/read-set. Unnecessary at one slice per night.
+
 ## [0.2.0] — 2026-12-02
 
 First tagged release. Everything below landed in the first two days of use against a real repo

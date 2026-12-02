@@ -209,15 +209,19 @@ mkdir -p .harbor tasks
 Why copy rather than depend: a repo that cannot run its own gate is a repo whose gate is somebody else's
 problem. The copy is ~1,000 lines of TypeScript and no dependencies, so vendoring is cheap.
 
-### Path C — multi-project (needs one fix)
+### Path C — multi-project (solved)
 
-Today `tasks/` is global to the harbor clone, so two projects share one queue. That is the one real limitation
-for running several repos. Two ways out, both small:
+Each repo carries its own queue at `<repo>/tasks/`, so projects never share one:
 
-1. `harbor new --repo <path>` writes into `<repo>/.harbor/tasks/` instead of `tasks/` — ~20 lines.
-2. One harbor clone per project (a git worktree of harbor), which works today with zero code.
+```bash
+harbor new 01-thing "Thing" --repo /path/to/project
+harbor slices --repo /path/to/project      # or --json for machines
+harbor intake --repo /path/to/project
+```
 
-Recommendation: (1) when a second project is actually in flight, not before.
+`--repo` is authoritative — it never falls back to harbor's own queue. `--tasks DIR` overrides both if you keep
+queues somewhere unusual. Recipes stay centralised in `workflow/recipes/`; queues travel with the repos they
+belong to, which is also what makes them diffable in a pull request.
 
 ---
 

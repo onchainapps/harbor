@@ -16,12 +16,18 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { resolveTasksDir } from "./intake.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
 const SRC = join(ROOT, "workflow/src");
-const TASKS = join(ROOT, "tasks");
 const TEMPLATE = join(ROOT, "workflow/templates/slice.md");
+
+/** `--flag value` reader for the CLI's own cases. */
+function argOf(argv: string[], name: string): string | undefined {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
 
 async function run(script: string, args: string[]): Promise<number> {
   const proc = Bun.spawn(["bun", join(SRC, script), ...args], {
@@ -166,35 +172,46 @@ async function main(): Promise<number> {
     }
 
     case "slices": {
-      if (!existsSync(TASKS)) {
-        console.log("no tasks/ directory — nothing queued");
+      const dir = resolveTasksDir({ tasks: argOf(rest, "--tasks"), repo: argOf(rest, "--repo") });
+      const json = rest.includes("--json");
+      if (!existsSync(dir)) {
+        if (json) console.log(JSON.stringify({ tasksDir: dir, slices: [] }, null, 2));
+        else console.log(`no queue at ${dir} — nothing queued`);
         return 0;
       }
       const glob = new Bun.Glob("*.md");
-      const rows: string[] = [];
-      for await (const f of glob.scan(TASKS)) {
-        const text = await Bun.file(join(TASKS, f)).text();
-        const status = /^\*\*Status:\*\*\s*(\S+)/m.exec(text)?.[1] ?? "?";
-        const size = /^\*\*Size:\*\*\s*(\S+)/m.exec(text)?.[1] ?? "?";
-        const title = /^#\s*(.+)$/m.exec(text)?.[1] ?? f;
-        rows.push(`${f.padEnd(28)} ${status.padEnd(16)} ${size.padEnd(3)} ${title}`);
+      const rows: { file: string; status: string; size: string; title: string }[] = [];
+      for await (const f of glob.scan(dir)) {
+        const text = await Bun.file(join(dir, f)).text();
+        rows.push({
+          file: f,
+          status: /^\*\*Status:\*\*\s*(\S+)/m.exec(text)?.[1] ?? "?",
+          size: /^\*\*Size:\*\*\s*(\S+)/m.exec(text)?.[1] ?? "?",
+          title: /^#\s*(.+)$/m.exec(text)?.[1] ?? f,
+        });
       }
-      rows.sort();
-      console.log(`\n${rows.length} slice(s)\n`);
-      for (const r of rows) console.log(`  ${r}`);
+      rows.sort((a, b) => a.file.localeCompare(b.file));
+      if (json) {
+        console.log(JSON.stringify({ tasksDir: dir, slices: rows }, null, 2));
+        return 0;
+      }
+      console.log(`\n${rows.length} slice(s) in ${dir}\n`);
+      for (const r of rows) console.log(`  ${r.file.padEnd(28)} ${r.status.padEnd(16)} ${r.size.padEnd(3)} ${r.title}`);
       if (rows.length === 0) console.log("  (empty queue — the loop has nothing to eat)");
       return 0;
     }
 
     case "new": {
-      const [slug, ...titleParts] = rest;
+      const positional = rest.filter((x, i) => !x.startsWith("--") && !["--repo", "--tasks"].includes(rest[i - 1] ?? ""));
+      const [slug, ...titleParts] = positional;
       if (!slug) {
-        console.error('usage: harbor new <slug> "<title>"');
+        console.error('usage: harbor new <slug> "<title>" [--repo DIR]');
         return 2;
       }
       const title = titleParts.join(" ") || slug;
-      await mkdir(TASKS, { recursive: true });
-      const target = join(TASKS, `${slug}.md`);
+      const dir = resolveTasksDir({ tasks: argOf(rest, "--tasks"), repo: argOf(rest, "--repo") });
+      await mkdir(dir, { recursive: true });
+      const target = join(dir, `${slug}.md`);
       if (existsSync(target)) {
         console.error(`exists: ${target}`);
         return 1;

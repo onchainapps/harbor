@@ -21,6 +21,21 @@ import { join, resolve } from "node:path";
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
 
+/**
+ * Where a queue lives.
+ *
+ * Precedence: explicit `--tasks DIR` > `<repo>/tasks/` > harbor's own `tasks/`.
+ *
+ * `--repo` is authoritative — if you named a repo, you get that repo's queue, created on demand for writes and
+ * reported as empty for reads. Silently falling back to harbor's own queue is how two projects end up sharing
+ * one, which is the bug this function exists to prevent.
+ */
+export function resolveTasksDir(opts: { tasks?: string; repo?: string } = {}): string {
+  if (opts.tasks) return resolve(opts.tasks);
+  if (opts.repo) return join(resolve(opts.repo), "tasks");
+  return join(ROOT, "tasks");
+}
+
 export interface Slice {
   file: string;
   slug: string;
@@ -157,11 +172,11 @@ if (import.meta.main) {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   if (argv.includes("--help") || argv.includes("-h")) {
-    console.error("usage: bun workflow/src/intake.ts [--json] [--tasks DIR] [--pick N]");
+    console.error("usage: bun workflow/src/intake.ts [--json] [--tasks DIR] [--repo DIR] [--pick N]");
     process.exit(2);
   }
 
-  const tasksDir = resolve(arg("--tasks") ?? join(ROOT, "tasks"));
+  const tasksDir = resolveTasksDir({ tasks: arg("--tasks"), repo: arg("--repo") });
   const json = argv.includes("--json");
   const pick = Number(arg("--pick") ?? "0");
 

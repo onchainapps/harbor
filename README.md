@@ -38,6 +38,7 @@ harbor gate <recipe> [--pr] [--json]   # 0 pass · 1 fail · 2 usage
 harbor init --repo <path> [--name slug] # write a recipe for a repo you have never seen
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
+harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
 harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { judge, parseSlice, type Slice } from "./intake.ts";
+import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
 import { summarise, type RunRecord } from "./ledger.ts";
 
 const sliceText = (over: Partial<Record<"status" | "size" | "depends" | "acceptance" | "files", string>> = {}) =>
@@ -101,6 +101,25 @@ describe("intake refusal", () => {
   test("blocks on a dependency that does not exist", () => {
     const child = parse(sliceText({ depends: "After #99" }), "07-child.md");
     expect(judge(child, [child]).reason).toContain("does not exist");
+  });
+});
+
+describe("queue location", () => {
+  test("--repo is authoritative: the queue lives in the repo", () => {
+    expect(resolveTasksDir({ repo: "/tmp/some-repo" })).toBe("/tmp/some-repo/tasks");
+  });
+
+  test("--repo wins even when the repo has no tasks dir yet", () => {
+    // The bug this prevents: falling back to harbor's own queue and quietly queueing work for another project.
+    expect(resolveTasksDir({ repo: "/tmp/does-not-exist-repo" })).toBe("/tmp/does-not-exist-repo/tasks");
+  });
+
+  test("--tasks beats --repo", () => {
+    expect(resolveTasksDir({ tasks: "/tmp/explicit", repo: "/tmp/some-repo" })).toBe("/tmp/explicit");
+  });
+
+  test("no flags falls back to harbor's own queue", () => {
+    expect(resolveTasksDir().endsWith("/tasks")).toBe(true);
   });
 });
 
