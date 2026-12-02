@@ -7,19 +7,20 @@ Generated 2026-12-02. Everything below is measured on this machine, not intended
 ## 1. Where it stands
 
 **`harbor` is a working verification layer with a single-shot runner.** Gate, guard, queue, ledger, arming
-check, and one-slice orchestration all function and all have been exercised against real repos. Two slices have
-been run end to end by an agent; one is merged.
+check, recipe generation, and one-slice orchestration all function and have all been exercised against real
+repos. Four slices have been through it; three are merged.
 
 | | |
 |---|---|
 | repo | https://github.com/onchainapps/harbor (private) |
-| HEAD | `e409552` · 18 commits · clean · main == origin/main |
-| code | 1,885 lines TypeScript, ~330 of them tests · zero runtime dependencies |
-| docs | 14 files, ~2,900 lines (AGENTS, POINTERS, README, llms.txt, USAGE, 9 workflow docs) |
+| HEAD | `0d17ee6` · 26 commits · clean · main == origin/main |
+| code | 2,022 lines TypeScript, ~330 of them tests · zero runtime dependencies |
+| docs | 15 files + an installable skill (`skills/devops/harbor`) |
 | tests | 28 pass, 0 fail (9 fetch · 5 guard · 14 queue) |
-| evidence | 104 verdict records |
-| ledger | 6 runs · 3 passed · 3 failed · 0 merged · gate time 88.2 min |
-| open issues | 1 (#1 — fixed in `e409552`, awaiting your close) |
+| recipes | 4 — `mirror-trader`, `wild-west-client`, `wild-west-boot`, `wild-west-client-bundle` |
+| evidence | 134 verdict records |
+| ledger | 11 runs · 6 passed · 5 failed · 1 merged · $0.02 spend · **cost/accepted $0.02** |
+| open issues | 0 (#1 fixed in `e409552`, closed) |
 
 ## 2. What actually works (each verified, with the command that proves it)
 
@@ -30,9 +31,13 @@ been run end to end by an agent; one is merged.
 | Verdict vocabulary | `--pr` / `--json` | `passed` / `failed` / `timeout` / `tool-error` distinguished; digest in the filename |
 | Queue refusal | `harbor intake` | refuses not-ready, XL, no acceptance, no file boundary, unmet deps — each with a reason |
 | One slice end to end | `harbor run` | worktree → agent → gate → land; `--dry-run`, `--keep`, `--force`, `--no-push` |
-| Cost accounting | `harbor ledger` | cost per accepted change, failures counted |
-| Arming check | `harbor doctor --profile X --exec` | wired + behaviour + drift; ARMED/NOT ARMED with reasons |
+| Cost accounting | `harbor ledger` | real: 4,276,142 tokens · $0.0094 for slice 01; cost/accepted now $0.02 |
+| Arming check | `harbor doctor --profile X --exec` | wired + behaviour + drift; ARMED for `wildw_client`, NOT ARMED for `default` |
 | Recipe generation | `harbor init` | detected npm vs bun, main vs master, bootstrap + steps |
+| Continue a branch | `--reuse` | resumed slice 01 after a wrong-tree run without losing commits |
+| Slice-declared gate steps | `## Gate` in the slice | merged into the recipe — acceptance is executed, not written down (L8) |
+| Isolation failure named | `wrong-tree` status | reports "committed in the source repo" instead of "no work" |
+| Agent-discoverable | `harbor skill install --profile X` | `hermes -p wildw_client skills list` → `harbor · devops · enabled` |
 
 ## 3. What it has done on a real project
 
@@ -40,9 +45,10 @@ been run end to end by an agent; one is merged.
 
 | Slice | Agent | Result |
 |---|---|---|
-| `00-fix-babylon-import` | don-hermes | 1-line fix, commit `e5ab2f9`, **merged** |
-| `02-smoke-dev-ticket` | **wildw_client** | 228 lines + 82 lines of new tests, gate PASS, **merged** at `2312f6d` |
-| `01-protocol-guards` | wildw_client | running |
+| `00-fix-babylon-import` | don-hermes | 1-line fix, `e5ab2f9`, **merged** |
+| `02-smoke-dev-ticket` | wildw_client | +310 lines, gate PASS, **merged** `2312f6d` |
+| `01-protocol-guards` | wildw_client | 28/28 types (was 10), 91 tests, +788 lines, **merged** `b4f4584` |
+| `03-wire-guard` | wildw_client | one call site in `server/index.ts`, gate has 4 steps incl. two greps |
 
 Slice 02 is the case study that matters: `bun run smoke` had been failing for an unknown period. The agent
 found a previously-adopted launch profile in the repo's own research directory that had never landed on `play`,
@@ -61,14 +67,16 @@ That means `smoke` can now become the middle gate tier: **typecheck 4.3s → boo
 
 | Gap | Consequence |
 |---|---|
-| **No `--reuse`** | a leftover `night/*` branch makes `run` fail in 26s instead of reusing it |
-| **Token capture** | `costUsd` is 0 until something parses agent usage; the ledger's headline number is currently a lie |
-| **Gate ≠ acceptance (L8)** | `run` printed `DONE — passed the gate` while `smoke` was still failing. It must name the acceptance criteria it did **not** verify |
-| **`run` does not consult `doctor`** | a run can start on an unarmed repo |
+| ~~`--reuse`~~ | built — resumes an existing `night/*` branch |
+| ~~token capture~~ | built — `--usage-file` → ledger rows carry tokens + cost |
+| ~~gate ≠ acceptance~~ | built — `## Gate` steps run inside the gate (L8); it caught a failing coverage test the old gate called green |
+| ~~`run` ignores `doctor`~~ | built — runs the arming check; `--strict` refuses on unarmed |
+| **Per-slice `## Gate` parser** | markdown backticks once produced the id `-types`; fixed, but the parser is still line-based |
 | Merge queue | not built, deliberately: nothing to queue until a gate vetoes something real |
 | Per-repo task queues | `tasks/` is global to the clone |
 | bwrap sandboxing | worktrees isolate files, not syscalls |
 | Replay / typed edits | unnecessary at one slice per night |
+| `client/` still drifts | the leftover checkout carries 3 commits from the wrong-tree run and pre-existing dirty files; `client/.hermes` is still untracked |
 
 ## 5. The lessons, as code
 
@@ -87,16 +95,20 @@ Eight recorded in `workflow/LESSONS.md`, each from a real failure:
 
 ## 6. Awaiting you
 
-1. **Close or verify issue #1** — fix landed, comment posted.
-2. **Decide the `smoke` tier** — add it to `wild-west-client` as the middle step (~40s), or a `wild-west-boot` recipe.
-3. **`harbor run` should refuse an unarmed repo** — one call to `doctor` before the worktree; say the word.
-4. **Token capture** — where does usage come from? `hermes` writes it somewhere; until then the ledger overstates.
+1. **`client/` still drifts** — three commits from the wrong-tree run sit on `wt/t_86bdd369`, plus pre-existing
+   dirty files and an untracked `.hermes/`. Either the tree gets retired or `.hermes` gets tracked; both are your
+   call.
+2. **Fold `smoke` into `wild-west-client`** — `wild-west-boot` exists and passes in 38.7s; making it the default
+   is a policy change, not a technical one.
+3. **`harbor skill install --global`** — currently installed for `wildw_client` only. Global is one command when
+   you want every profile to know the gate exists.
 
 ## 7. Honest assessment
 
 The verification half is done and it is the half that matters. The orchestration half is one runner and a
-ledger: enough to run a slice a night, not enough to run a fleet — which is the correct stopping point given
-that exactly one slice has been merged and cost-per-accepted-change is still unmeasured.
+ledger: enough to run a slice a night, not enough to run a fleet — the correct stopping point while the merged
+count is three and cost-per-accepted-change has just become measurable at **$0.02**.
 
-It has already paid for itself twice: 58 orphan worktrees found and reclaimed, and a broken smoke test
-root-caused to a 30-second timeout that had been treating a 39-second boot as a hang.
+Four things it has actually changed on the game: 58 orphan worktrees reclaimed, a smoke test root-caused to a
+30-second timeout pretending a 39-second boot was a hang, 788 lines of inbound validation that the server now
+calls on every message, and one honest number where there used to be a guess.
