@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
-import { summarise, type RunRecord } from "./ledger.ts";
+import { filterByRepo, summarise, type RunRecord } from "./ledger.ts";
 
 const sliceText = (over: Partial<Record<"status" | "size" | "depends" | "acceptance" | "files", string>> = {}) =>
   `# 07 — do the thing
@@ -174,5 +174,24 @@ describe("ledger", () => {
 
   test("empty ledger is not an error", () => {
     expect(summarise([]).runs).toBe(0);
+  });
+
+  test("cost is per repo, not per fleet", () => {
+    // Two projects, wildly different costs. A shared average would describe neither.
+    const rows: RunRecord[] = [
+      rec({ repo: "/p/a", costUsd: 4, review: "merged" }),
+      rec({ repo: "/p/b", costUsd: 0.02, review: "merged" }),
+      rec({ repo: "/p/a", costUsd: 0, verdict: "fail", review: "rejected" }),
+    ];
+    expect(filterByRepo(rows, "/p/a").length).toBe(2);
+    expect(summarise(filterByRepo(rows, "/p/a")).costPerAcceptedChange).toBeCloseTo(4);
+    expect(summarise(filterByRepo(rows, "/p/b")).costPerAcceptedChange).toBeCloseTo(0.02);
+    expect(summarise(rows).costPerAcceptedChange).toBeCloseTo(2.01); // the average nobody wants
+  });
+
+  test("repo matching resolves paths", () => {
+    const rows: RunRecord[] = [rec({ repo: "/p/a" })];
+    expect(filterByRepo(rows, "/p/./a").length).toBe(1);
+    expect(filterByRepo(rows, "/p/b").length).toBe(0);
   });
 });

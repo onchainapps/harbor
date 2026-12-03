@@ -14,7 +14,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
-import { readLedger, summarise } from "./ledger.ts";
+import { filterByRepo, readLedger, summarise } from "./ledger.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -154,7 +154,9 @@ async function main(): Promise<number> {
     }
   }
 
-  const ledger = summarise(await readLedger());
+  // Cost is per repo: ten projects sharing one average is an average of nothing.
+  const allRows = await readLedger();
+  const ledger = summarise(repo ? filterByRepo(allRows, repo) : allRows);
   const skillInstalled = existsSync(join(process.env.HOME ?? "", ".hermes/profiles", profile, "skills/devops/harbor"))
     || existsSync(join(process.env.HOME ?? "", ".hermes/skills/devops/harbor"));
 
@@ -217,7 +219,9 @@ async function main(): Promise<number> {
   console.log(`  ${skillInstalled ? "✓" : "!"} skill installed    ${skillInstalled ? "harbor in devops" : "run: harbor skill install"}`);
   console.log(
     `  - ledger             ${status.ledger.runs} runs · ${status.ledger.merged} merged · ${status.ledger.failed} failed · cost/accepted ${
-      status.ledger.costPerAcceptedChange === null ? "n/a" : `$${status.ledger.costPerAcceptedChange.toFixed(2)}`
+      status.ledger.costPerAcceptedChange === null
+        ? "n/a"
+        : `$${status.ledger.costPerAcceptedChange > 0 && status.ledger.costPerAcceptedChange < 0.01 ? status.ledger.costPerAcceptedChange.toFixed(4) : status.ledger.costPerAcceptedChange.toFixed(2)}`
     }`,
   );
 

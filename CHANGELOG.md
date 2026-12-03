@@ -11,6 +11,28 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.12.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Added
+
+- **`harbor ledger report --repo DIR`** — cost for one project. The ledger already recorded `repo` on every row but
+  reported one total across all of them, so the number that matters (cost per accepted change) was an average of
+  eight unrelated projects. It now names its scope — `all repos (8)` or `repo <path>` — so the figure cannot be
+  misread.
+- `status` uses the same per-repo figures, so a project's status describes that project.
+
+### Fixed
+
+- Small costs print to four decimals everywhere, so `$0.0067` no longer becomes `$0.01` in `status` while the
+  ledger shows the real number.
+
+### Verified
+
+55 tests (2 new): two projects with wildly different costs report `$4.00` and `$0.02` per accepted change instead of
+a blended `$2.01`; repo matching resolves `/p/./a` and `/p/a` to the same project.
+
 ## [0.11.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill gained the

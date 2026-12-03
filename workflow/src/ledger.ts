@@ -74,6 +74,12 @@ export function summarise(rows: RunRecord[]): Summary {
   };
 }
 
+/** Rows for one repo. Paths are resolved so `/x/./y` and `/x/y` are the same project. */
+export function filterByRepo(rows: RunRecord[], repo: string): RunRecord[] {
+  const target = resolve(repo);
+  return rows.filter((r) => r.repo && resolve(r.repo) === target);
+}
+
 function money(v: number): string {
   // A run that costs $0.0006 is not "$0.00" — rounding small numbers to two places is how a ledger lies quietly.
   return `$${v > 0 && v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`;
@@ -127,18 +133,26 @@ if (import.meta.main) {
   }
 
   if (cmd === "report" || cmd === undefined) {
-    const rows = await readLedger();
+    const all = await readLedger();
+    // Cost is per repo. A shared total across eight projects is an average of nothing — this is the same mistake
+    // as the global task queue, one level down.
+    const repoArg = (() => {
+      const i = rest.indexOf("--repo");
+      return i >= 0 ? rest[i + 1] : undefined;
+    })();
+    const rows = repoArg ? filterByRepo(all, repoArg) : all;
     const s = summarise(rows);
+    const scope = repoArg ? `repo ${resolve(repoArg)}` : `all repos (${new Set(all.map((r) => r.repo ?? "?")).size})`;
     if (rest.includes("--json")) {
-      console.log(JSON.stringify({ ledger: LEDGER, summary: s, rows }, null, 2));
+      console.log(JSON.stringify({ ledger: LEDGER, scope, summary: s, rows }, null, 2));
       process.exit(0);
     }
     if (rows.length === 0) {
-      console.log(`ledger  ${LEDGER}\n  empty — nothing has run yet`);
+      console.log(`ledger  ${LEDGER}\n  ${scope}: nothing recorded yet`);
       process.exit(0);
     }
     const mins = (s.totalMs / 60000).toFixed(1);
-    console.log(`ledger  ${LEDGER}\n`);
+    console.log(`ledger  ${LEDGER}\n  scope: ${scope}\n`);
     console.log(`  runs            ${s.runs}`);
     console.log(`  gate passed     ${s.passed}   failed ${s.failed}`);
     console.log(`  merged          ${s.merged}   rejected ${s.rejected}   pending ${s.pending}`);
