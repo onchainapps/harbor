@@ -11,6 +11,20 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.10.1] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Fixed
+
+- **A human had no way to make a protected change.** `protect` refused recipe and template edits — correctly for an
+  agent, uselessly for the operator, who must sometimes change what "done" means. Found by the 0.10.0 release
+  tripping its own guard when it edited `workflow/templates/slice.md`.
+
+  `harbor gate <recipe> --allow-protected` now records the violation as `passed` with an explicit
+  `OVERRIDE: protected path(s) modified …` line in the evidence. `run` never passes the flag, so an agent still
+  cannot reach it. Verified both directions, plus a test asserting the override leaves the trace.
+
 ## [0.10.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

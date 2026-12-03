@@ -106,4 +106,27 @@ describe("held-out guard", () => {
     const p = Bun.spawn(["bun", CLI, "--recipe", bad], { stdout: "pipe", stderr: "pipe" });
     expect(await p.exited).toBe(1);
   });
+
+  test("--allow-protected lets a human make a protected change, and the verdict says OVERRIDE", async () => {
+    // A human editing a recipe or template is legitimate; an agent doing it is not. The override exists for the
+    // first case and must leave a trace in the evidence.
+    await writeFile(join(repo, "tests/held-out/x.test.ts"), "test('x', () => 1); // human edit\n");
+    await sh(repo, "git commit -qam 'human edit to a protected path'");
+
+    const strict = Bun.spawn(["bun", CLI, "--recipe", recipe, "--json"], { stdout: "pipe", stderr: "pipe" });
+    expect(await strict.exited).toBe(1);
+
+    const overridden = Bun.spawn(["bun", CLI, "--recipe", recipe, "--allow-protected", "--json"], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(await overridden.exited).toBe(0);
+    const record = JSON.parse(await new Response(overridden.stdout).text()) as {
+      steps: { id: string; tail: string[] }[];
+    };
+    const guard = record.steps.find((s) => s.id === "guard:protected")!;
+    expect(guard.tail.join(" ")).toContain("OVERRIDE");
+
+    await sh(repo, "git reset -q --hard HEAD~1");
+  });
 });

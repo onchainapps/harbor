@@ -52,20 +52,30 @@ const RECIPES_DIR = join(REPO_ROOT, "workflow/recipes");
 const EVIDENCE_DIR = join(REPO_ROOT, ".harbor/evidence");
 const TAIL_LINES = 25;
 
+interface Args {
+  recipe: string;
+  repo: string;
+  json: boolean;
+  pr: boolean;
+  /** Deliberate human override: record a protect violation as a warning instead of a failure. */
+  allowProtected: boolean;
+}
+
 function usage(msg?: string): never {
   if (msg) console.error(`verify: ${msg}`);
-  console.error("usage: bun workflow/src/verify.ts --recipe <name|path> [--repo DIR] [--json] [--pr]");
+  console.error("usage: bun workflow/src/verify.ts --recipe <name|path> [--repo DIR] [--json] [--pr] [--allow-protected]");
   process.exit(2);
 }
 
-function parseArgs(argv: string[]) {
-  const out = { recipe: "", repo: "", json: false, pr: false };
+function parseArgs(argv: string[]): Args {
+  const out: Args = { recipe: "", repo: "", json: false, pr: false, allowProtected: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--recipe") out.recipe = argv[++i] ?? "";
     else if (a === "--repo") out.repo = argv[++i] ?? "";
     else if (a === "--json") out.json = true;
     else if (a === "--pr") out.pr = true;
+    else if (a === "--allow-protected") out.allowProtected = true;
     else if (a === "--help" || a === "-h") usage();
     else usage(`unknown argument: ${a}`);
   }
@@ -181,7 +191,7 @@ async function git(repo: string, args: string[]): Promise<{ code: number; out: s
  *   - `git diff --name-only <base>`  → committed changes on this branch
  *   - `git ls-files --others`        → new untracked files (how you add a held-out test)
  */
-async function runGuard(repo: string, protect: string[], base: string): Promise<StepResult> {
+async function runGuard(repo: string, protect: string[], base: string, allow = false): Promise<StepResult> {
   const t0 = performance.now();
   const id = "guard:protected";
   const norm = (p: string) => p.replace(/^\.\//, "");
@@ -223,15 +233,21 @@ async function runGuard(repo: string, protect: string[], base: string): Promise<
 
   return {
     id,
-    cmd: `git diff --name-only ${ref} (protect: ${protect.join(", ")})`,
+    cmd: `git diff --name-only ${base} (protect: ${protect.join(", ")})`,
     exit: hits.length ? 1 : 0,
     ms: Math.round(performance.now() - t0),
-    status: hits.length ? "failed" : "passed",
+    // A deliberate override is recorded as an override, not as a pass. The evidence says a protected path moved.
+    status: hits.length && !allow ? "failed" : "passed",
     tail: hits.length
-      ? [
-          `protected path modified: ${hits.join(", ")}`,
-          "Reverse the change; paths a recipe lists under `protect` are a human decision, not the agent's.",
-        ]
+      ? allow
+        ? [
+            `OVERRIDE: protected path(s) modified with --allow-protected: ${hits.join(", ")}`,
+            "This verdict is only valid if a human made the change on purpose.",
+          ]
+        : [
+            `protected path modified: ${hits.join(", ")}`,
+            "Reverse the change; paths a recipe lists under `protect` are a human decision, not the agent's.",
+          ]
       : [`${changed.length} changed path(s), none protected`],
   };
 }
@@ -256,7 +272,7 @@ if (!args.json) console.error(`gate: ${recipe.name}  repo: ${repo}\n`);
 // Held-out guard runs first: if a protected path was touched, no command is worth running.
 if (recipe.protect?.length) {
   if (!args.json) console.error(`→ guard:protected  [${recipe.protect.join(", ")}]`);
-  const g = await runGuard(repo, recipe.protect, recipe.base ?? "main");
+  const g = await runGuard(repo, recipe.protect, recipe.base ?? "main", args.allowProtected);
   results.push(g);
   if (!args.json) for (const l of g.tail) console.error(`   | ${l}`);
   if (g.status !== "passed") {
