@@ -41,6 +41,8 @@ interface Status {
   profile: string;
   repo: string | null;
   armed: boolean | null;
+  gateOk: boolean | null;
+  guardrailOk: boolean | null;
   blocking: { id: string; detail: string }[];
   warnings: { id: string; detail: string }[];
   queue: { tasksDir: string; total: number; eligible: number; byStatus: Record<string, number> };
@@ -64,8 +66,12 @@ async function main(): Promise<number> {
   const head = await git(["rev-parse", "--short", "HEAD"]);
   const behind = Number((await git(["rev-list", "--count", "HEAD..origin/main"])) || "0");
 
-  // Arming: reuse doctor, so there is exactly one definition of "armed".
+  // Arming: reuse doctor, so there is exactly one definition. Two facts, not one:
+  //   gateOk      — can this repo be verified at all
+  //   guardrailOk — is an unattended agent leashed (deny hook wired for the profile)
   let armed: boolean | null = null;
+  let gateOk: boolean | null = null;
+  let guardrailOk: boolean | null = null;
   const blocking: Status["blocking"] = [];
   const warnings: Status["warnings"] = [];
   if (repo) {
@@ -76,9 +82,13 @@ async function main(): Promise<number> {
     try {
       const r = JSON.parse(new TextDecoder().decode(d.stdout)) as {
         armed: boolean;
+        gateOk?: boolean;
+        guardrailOk?: boolean;
         checks: { id: string; level: string; detail: string }[];
       };
       armed = r.armed;
+      gateOk = r.gateOk ?? null;
+      guardrailOk = r.guardrailOk ?? null;
       for (const c of r.checks) {
         if (c.level === "fail") blocking.push({ id: c.id, detail: c.detail });
         else if (c.level === "warn") warnings.push({ id: c.id, detail: c.detail });
@@ -154,7 +164,9 @@ async function main(): Promise<number> {
       detail: `harbor skill not installed for profile '${profile}' — run: harbor skill install --profile ${profile}`,
     });
 
-  const ready = (armed ?? true) && blocking.length === 0 && eligible > 0;
+  // Ready to work in: the gate exists and there is something queued. Unattended (`watch`) additionally needs the
+  // guardrail, and `watch` checks `armed` for that itself — this verdict is for a supervised session.
+  const ready = (gateOk ?? true) && eligible > 0;
   const status: Status = {
     ready,
     version: pkg.version ?? "0.0.0",
@@ -163,6 +175,8 @@ async function main(): Promise<number> {
     profile,
     repo,
     armed,
+    gateOk,
+    guardrailOk,
     blocking,
     warnings,
     queue: { tasksDir, total, eligible, byStatus },
@@ -182,7 +196,10 @@ async function main(): Promise<number> {
   console.log(`profile ${profile}`);
   console.log("");
   if (repo) {
-    console.log(`  ${mark(armed ?? false)} armed              ${armed ? "yes" : "no"}`);
+    console.log(`  ${mark(gateOk ?? false)} gate               ${gateOk ? "ok — verifier exists and last passed" : "no usable verifier"}`);
+    console.log(
+      `  ${guardrailOk ? "✓" : "!"} guardrail          ${guardrailOk ? "deny hook wired for this profile" : "absent — fine for supervised work, `watch` will refuse"}`,
+    );
     console.log(
       `  ${mark(eligible > 0)} queue              ${eligible} eligible of ${total}  (${tasksDir})`,
     );
@@ -219,7 +236,15 @@ async function main(): Promise<number> {
     console.log("\nwarnings:");
     for (const w of warnings) console.log(`  ! ${w.id}: ${w.detail}`);
   }
-  console.log(`\n${ready ? "READY to run a slice" : "NOT READY — fix the ✗ above"}`);
+  console.log(
+    `\n${
+      ready
+        ? guardrailOk
+          ? "READY — supervised work, or `harbor watch`"
+          : "READY for supervised work — `harbor watch` will refuse until a guardrail is wired"
+        : "NOT READY — fix the ✗ above"
+    }`,
+  );
   return ready ? 0 : 1;
 }
 

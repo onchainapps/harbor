@@ -251,17 +251,32 @@ add("bun", "ok", `v${Bun.version}`);
 
 const fails = checks.filter((c) => c.level === "fail");
 const warns = checks.filter((c) => c.level === "warn");
+
+// Two different questions, previously answered as one:
+//   gate      — is there a verifier for this repo, and did it pass recently?
+//   guardrail — is a deny hook wired for this profile, so an unattended agent has a leash?
+// A repo can be perfectly fine to work in and unfit to leave alone. Collapsing them into a bare "NOT ARMED" makes
+// a healthy repo read as broken, and makes a hookless profile look like a missing gate.
+const gateFail = checks.some(
+  (c) => (c.id === "recipes" || c.id === "evidence" || c.id.startsWith("recipe:")) && c.level === "fail",
+);
+const guardrailFail = checks.some((c) => (c.id === "hook:wired" || c.id === "hook:behaviour") && c.level === "fail");
+const gateOk = !gateFail;
+const guardrailOk = !guardrailFail;
 const armed = fails.length === 0;
 
 if (json) {
-  console.log(JSON.stringify({ repo, armed, checks }, null, 2));
+  console.log(JSON.stringify({ repo, armed, gateOk, guardrailOk, checks }, null, 2));
 } else {
   const sym: Record<Level, string> = { ok: "✓", warn: "!", fail: "✗" };
   console.log(`doctor  ${repo}\n`);
   for (const c of checks) console.log(`  ${sym[c.level]} ${c.id.padEnd(28)} ${c.detail}`);
-  console.log(
-    `\n${armed ? "ARMED" : "NOT ARMED"} — ${fails.length} failure(s), ${warns.length} warning(s)`,
-  );
+  const verdict = armed
+    ? "ARMED"
+    : gateOk && !guardrailOk
+      ? "SUPERVISED ONLY — gate ok, no guardrail for this profile: fine to work in, not fine to leave unattended"
+      : "NOT ARMED";
+  console.log(`\n${verdict} — ${fails.length} failure(s), ${warns.length} warning(s)`);
 }
 
 process.exit(armed ? 0 : 1);

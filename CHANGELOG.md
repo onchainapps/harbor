@@ -11,6 +11,37 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.11.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill gained the
+research rules and the gate/guardrail distinction.
+
+### Changed
+
+- **`doctor` and `status` now answer two questions instead of one.** `ARMED` used to mean both "a gate exists" and
+  "a deny hook is wired for this profile", so a repo that was perfectly fine to work in read as broken — and a
+  hookless profile looked like a missing gate.
+
+  | line | means |
+  |---|---|
+  | `gate` | a verifier exists for this repo and last passed |
+  | `guardrail` | a deny hook is wired for this profile |
+
+  New verdict when the gate is fine and the guardrail is not: **`SUPERVISED ONLY — gate ok, no guardrail: fine to
+  work in, not fine to leave unattended`**. `doctor --json` gained `gateOk` and `guardrailOk`.
+
+- **`status.ready`** now means "ready to work in" (gate ok + something queued) rather than "armed". `watch` still
+  refuses without a guardrail — it checks `armed`, which remains the strict conjunction.
+
+- **The skill** documents `## Research`, the `SUPERVISED ONLY` verdict, and that an untouched template card is never
+  eligible.
+
+### Why it matters
+
+Wiring the deny hook into an operator's own profile would have blocked `git reset --hard` and `branch -D` — the
+cleanup an operator does on purpose. The hook belongs on profiles that run unattended; the wording now says so
+instead of implying the repo is broken.
+
 ## [0.10.1] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`. No skill change.

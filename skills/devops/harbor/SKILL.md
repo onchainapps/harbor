@@ -65,7 +65,31 @@ Read the exit code, not the prose. `--pr` output is what belongs in a PR descrip
 ## Slices
 
 Work comes from `<repo>/tasks/*.md`. `harbor slices --repo <path> --json` lists them; `harbor intake --repo <path>`
-says which are eligible and why the rest are not. A slice that is not eligible is not yours to start.
+says which are eligible and why the rest are not. A slice that is not eligible is not yours to start. An untouched
+template card is never eligible — fill `## Acceptance` and `## Files` before expecting to work on it.
+
+## If the slice names sources
+
+A slice may carry a `## Research` section listing URLs. The runner has already fetched them into `research/` and set
+`HARBOR_RESEARCH_DIR` — read those files before writing code.
+
+- Cite what you used; `research/SOURCES.md` says which sources came back and which failed.
+- **Never fill a failed source from memory.** Stop and name the URL you need — that is a `needs-decision`.
+- You have no browser. That is deliberate: an unfetchable claim is unverifiable, and the gate cannot tell confident
+  nonsense from correct API usage.
+
+## Gate vs guardrail — two different questions
+
+`harbor doctor` reports them separately:
+
+| line | means |
+|---|---|
+| `gate` | a verifier exists for this repo and last passed |
+| `guardrail` | a deny hook is wired for this profile, so an unattended agent has a leash |
+
+A repo can be **fine to work in and unfit to leave alone**. `SUPERVISED ONLY` means exactly that — proceed, and do
+not start `watch`. You can never fix a missing guardrail yourself; that is a profile-level human decision.
+
 
 ## Commands you should NOT run
 
