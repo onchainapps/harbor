@@ -11,6 +11,41 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.13.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` (the skill lists the status
+vocabulary).
+
+### Added
+
+- **`ports` in a recipe, and a `blocked` verdict.** A gate that binds fixed ports (a dev server, a websocket zone)
+  could not tell "the code is broken" from "another cycle is holding 5173" — the failure arrived as a browser
+  timeout deep inside smoke. Declaring the ports makes it immediate and honest:
+
+  ```
+  → ports  [5173, 8787]
+     | port(s) already in use: 5173
+     | Another cycle is probably running. Gates that bind fixed ports need exclusive use — stagger the intervals.
+  ✗ ports blocked
+
+  FAIL  ports-test  blocked  0.0s  (1 steps)
+  ```
+
+  Checked before the guard and before any step. `blocked` joins the status vocabulary as a fifth word: the
+  environment cannot give the gate what it needs, which is neither the code's fault nor a missing binary.
+
+- `wild-west-boot` declares `ports: [5173, 8787]` — the game's dev server and zone socket.
+
+### Verified
+
+59 tests (3 new: a held port is seen, a free port is not, and only the busy ones are reported). Functional: with
+5173 held, the gate returned `blocked` in 0ms with zero commands run.
+
+### Note
+
+Editing the recipe was itself a protected change, so this release's gate needed `--allow-protected` — the first
+real use of the override added in 0.10.1.
+
 ## [0.12.1] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`. No skill change.

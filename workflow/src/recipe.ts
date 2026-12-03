@@ -45,6 +45,11 @@ export interface Recipe {
   /** Another recipe (name or path) to inherit from. Arrays in this file replace the parent's. */
   extends?: string;
   /**
+   * Ports this gate needs exclusively (a dev server, a websocket zone). Checked before any step runs: if one is
+   * already listening, the gate is `blocked` rather than failing somewhere deep inside a browser timeout.
+   */
+  ports?: number[];
+  /**
    * Run each step inside bubblewrap: read-only root, the repo bind-mounted writable, private /tmp, pid namespace.
    * Opt-in, because it costs startup time and needs `bwrap` on the machine. `npm`/`bun install` still works
    * (network is not unshared) — the point is that a step cannot write outside its worktree.
@@ -88,6 +93,7 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
       base: raw.base ?? parent.base,
       repo: raw.repo ?? parent.repo,
       sandbox: raw.sandbox ?? parent.sandbox,
+      ports: raw.ports ?? parent.ports,
       // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,
       // not of a family. Inheriting it made every child tie with its parent and fall back to name length.
       primary: raw.primary === true,

@@ -19,6 +19,7 @@ import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
+import { busyPorts } from "./ports.ts";
 
 interface StepResult {
   id: string;
@@ -29,10 +30,11 @@ interface StepResult {
   tail: string[]; // last lines of output
 }
 
-// A fixed vocabulary, borrowed from Selûne's evidence records: a missing tool is not a failing test,
-// and telling them apart is what stops you debugging a phantom at 02:00.
-// No "skipped": a step that does not run is not allowed to exist — the run stops at the first failure.
-type StepStatus = "passed" | "failed" | "timeout" | "tool-error";
+// A fixed vocabulary, borrowed from Selûne's evidence records: a missing tool is not a failing test, and telling
+// them apart is what stops you debugging a phantom at 02:00. No "skipped": a step that does not run is not allowed
+// to exist — the run stops at the first failure. "blocked" is ours: the environment cannot give this gate what it
+// needs (a port another cycle holds), which is neither the code's fault nor a missing binary.
+type StepStatus = "passed" | "failed" | "timeout" | "tool-error" | "blocked";
 
 interface Verdict {
   verdict: "pass" | "fail";
@@ -269,8 +271,38 @@ let failedOn: string | undefined;
 
 if (!args.json) console.error(`gate: ${recipe.name}  repo: ${repo}\n`);
 
+// Exclusive ports are checked before the guard and before any step: if another cycle holds the dev server or the
+// zone socket, every command below would fail for a reason that looks like a code bug.
+if (recipe.ports?.length) {
+  const busy = await busyPorts(recipe.ports);
+  const result: StepResult = {
+    id: "ports",
+    cmd: `listen check on ${recipe.ports.join(", ")}`,
+    exit: busy.length ? 1 : 0,
+    ms: 0,
+    status: busy.length ? "blocked" : "passed",
+    tail: busy.length
+      ? [
+          `port(s) already in use: ${busy.join(", ")}`,
+          "Another cycle is probably running. Gates that bind fixed ports need exclusive use — stagger the intervals.",
+        ]
+      : [`${recipe.ports.join(", ")} free`],
+  };
+  results.push(result);
+  if (busy.length) {
+    failedOn = result.id;
+    if (!args.json) {
+      console.error(`→ ports  [${recipe.ports.join(", ")}]`);
+      for (const l of result.tail) console.error(`   | ${l}`);
+      console.error(`✗ ports blocked\n`);
+    }
+  } else if (!args.json) {
+    console.error(`✓ ports  ${recipe.ports.join(", ")} free\n`);
+  }
+}
+
 // Held-out guard runs first: if a protected path was touched, no command is worth running.
-if (recipe.protect?.length) {
+if (recipe.protect?.length && !failedOn) {
   if (!args.json) console.error(`→ guard:protected  [${recipe.protect.join(", ")}]`);
   const g = await runGuard(repo, recipe.protect, recipe.base ?? "main", args.allowProtected);
   results.push(g);

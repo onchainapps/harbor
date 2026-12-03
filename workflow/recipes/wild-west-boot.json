@@ -1,9 +1,21 @@
 {
   "name": "wild-west-boot",
   "extends": "wild-west-client",
-  "notes": "MIDDLE tier. Extends wild-west-client — repo, base, protect, bootstrap all inherited — and replaces only steps. `smoke` is the only check that proves the game actually runs: typecheck proves it types, vite build proves it bundles, and neither notices a page that never renders. Measured on merged play: pass, renderer webgpu, harness ready 39.1s (budget SMOKE_BOOT_MS=90s).",
+  "ports": [
+    5173,
+    8787
+  ],
+  "notes": "MIDDLE tier. Extends wild-west-client \u2014 repo, base, protect, bootstrap all inherited \u2014 and replaces only steps. `smoke` is the only check that proves the game actually runs: typecheck proves it types, vite build proves it bundles, and neither notices a page that never renders. Measured on merged play: pass, renderer webgpu, harness ready 39.1s (budget SMOKE_BOOT_MS=90s).",
   "steps": [
-    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
-    { "id": "boots", "cmd": "bun run smoke", "timeoutSec": 300 }
+    {
+      "id": "typecheck",
+      "cmd": "bunx tsc --noEmit",
+      "timeoutSec": 300
+    },
+    {
+      "id": "boots",
+      "cmd": "bun run smoke",
+      "timeoutSec": 300
+    }
   ]
 }

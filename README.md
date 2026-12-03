@@ -83,12 +83,14 @@ and the digest in its name no longer matches.
 |---|---|
 | `base` | ref the guard diffs against (default `main`) |
 | `protect` | path prefixes. **If any changed or untracked file matches, the gate fails before any command runs** |
+| `ports` | ports the gate needs exclusively (dev server, zone socket). If one is already listening the verdict is `blocked`, not a mysterious failure inside a browser timeout |
 | `steps[].required` | default `true`; `false` = advisory |
 | `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
 
-**Step status vocabulary:** `passed` · `failed` · `timeout` · `tool-error`.
-`tool-error` (exit 127, command not found) is a missing dependency, **not** a failing test. One is your code, the
-other is your environment.
+**Step status vocabulary:** `passed` · `failed` · `timeout` · `tool-error` · `blocked`.
+`tool-error` (exit 127, command not found) is a missing dependency, **not** a failing test. `blocked` means the
+environment cannot give the gate what it needs — another cycle holds the port. One is your code, one is your
+machine, one is your neighbour.
 
 **One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
 pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.
