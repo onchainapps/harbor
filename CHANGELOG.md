@@ -11,6 +11,24 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.12.1] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Fixed
+
+- **Two projects with the same slice slug collided in scratch files.** `.harbor/prompt-<slug>.md`,
+  `usage-<slug>.json` and the merged `gate-<slug>.json` were keyed by slug alone, so `01-readme.md` in two repos
+  wrote to the same files — repo A's token usage could land on repo B's ledger row. They are now keyed by
+  repo + slug (`gate-repo-45d8808f-01-readme.json`).
+
+Found by asking the question a fleet actually poses: what happens with ten of these running.
+
+### Verified
+
+56 tests (1 new: same slug in two repos produces different, stable, filesystem-safe keys). Functional check: two
+repos, both with `01-readme.md`, produced distinct scratch recipes and both gates passed.
+
 ## [0.12.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`. No skill change.

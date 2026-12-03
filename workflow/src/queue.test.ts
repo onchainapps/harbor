@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
 import { filterByRepo, summarise, type RunRecord } from "./ledger.ts";
+import { runKey } from "./paths.ts";
 
 const sliceText = (over: Partial<Record<"status" | "size" | "depends" | "acceptance" | "files", string>> = {}) =>
   `# 07 — do the thing
@@ -193,5 +194,15 @@ describe("ledger", () => {
     const rows: RunRecord[] = [rec({ repo: "/p/a" })];
     expect(filterByRepo(rows, "/p/./a").length).toBe(1);
     expect(filterByRepo(rows, "/p/b").length).toBe(0);
+  });
+
+  test("scratch filenames are keyed by repo AND slug", () => {
+    // Two projects both having 01-readme.md is normal. A slug-only key lets repo A's usage file land on repo B.
+    const a = runKey("/p/a", "01-readme");
+    const b = runKey("/p/b", "01-readme");
+    expect(a).not.toBe(b);
+    expect(a).toBe(runKey("/p/./a", "01-readme")); // stable
+    expect(a).toMatch(/^[a-z0-9.-]+$/); // filesystem-safe
+    expect(a).toContain("01-readme");
   });
 });

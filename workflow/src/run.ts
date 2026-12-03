@@ -23,6 +23,7 @@ import { append, type RunRecord } from "./ledger.ts";
 import { judgeLocal, parseSlice, section } from "./intake.ts";
 import { pickGate } from "./recipe.ts";
 import { fetchResearch } from "./research.ts";
+import { runKey } from "./paths.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -369,12 +370,13 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     if (passSkills.length) cmd.push("--skills", passSkills.join(","));
     // A stub agent is how the loop gets tested without a model. The prompt still goes to a file, so a stub can
     // read the same thing a real agent would: this is the seam that makes run/watch/merge deterministically testable.
-    const promptPath = join(ROOT, ".harbor", `prompt-${slug}.md`);
+    const key = runKey(o.repo, slug);
+    const promptPath = join(ROOT, ".harbor", `prompt-${key}.md`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
     await Bun.write(promptPath, prompt);
     const agentCmd = o.agent ? ["bash", "-lc", o.agent] : cmd;
     // Usage is the ledger's headline number; without it cost-per-accepted-change is a fiction.
-    const usagePath = join(ROOT, ".harbor", `usage-${slug}.json`);
+    const usagePath = join(ROOT, ".harbor", `usage-${key}.json`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
     cmd.push("--usage-file", usagePath);
     // Attribution. Env for this process tree, worktree config for anything that ignores env (see 2b).
@@ -448,7 +450,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
           return { id: (rest.length ? maybeId : `slice-${i + 1}`).replace(/[^\w.-]/g, "-"), cmd, timeoutSec: 600 };
         });
         const merged = { ...base, name: `${base.name}-slice`, steps: [...base.steps, ...extra] };
-        const tmp = join(ROOT, ".harbor", `gate-${slug}.json`);
+        const tmp = join(ROOT, ".harbor", `gate-${runKey(o.repo, slug)}.json`);
         await mkdir(join(ROOT, ".harbor"), { recursive: true });
         await Bun.write(tmp, JSON.stringify(merged, null, 2));
         recipeForGate = tmp;
