@@ -55,6 +55,12 @@ export interface Recipe {
    * (network is not unshared) — the point is that a step cannot write outside its worktree.
    */
   sandbox?: "none" | "bwrap";
+  /**
+   * Wrap the AGENT in bubblewrap too. Gate steps get `sandbox`; this is the other half — the agent has more tools
+   * than the gate and, until this existed, full filesystem access. Opt-in: it needs `bwrap`, and the agent's own
+   * state directory must stay writable or it cannot log in, keep sessions, or write evidence.
+   */
+  agentSandbox?: "none" | "bwrap";
   steps: Step[];
 }
 
@@ -93,6 +99,7 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
       base: raw.base ?? parent.base,
       repo: raw.repo ?? parent.repo,
       sandbox: raw.sandbox ?? parent.sandbox,
+      agentSandbox: raw.agentSandbox ?? parent.agentSandbox,
       ports: raw.ports ?? parent.ports,
       // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,
       // not of a family. Inheriting it made every child tie with its parent and fall back to name length.

@@ -11,6 +11,40 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.14.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`agentSandbox: "bwrap"` — the agent, not just the gate.** Gate steps could be sandboxed since 0.9.0; the agent
+  had full filesystem access, and it has more tools than the gate does. Opt-in per recipe:
+
+  ```json
+  { "agentSandbox": "bwrap" }
+  ```
+
+  Read-only root, private `/tmp`, `~/.hermes` and caches bound (writable state, read-only cache), the worktree
+  writable, network intact. **Everything else in `$HOME` is read-only** — the first version bound all of `$HOME`
+  so hermes could keep its state, which let the agent edit every other project on the machine. That is exactly the
+  kind of over-permission this flag exists to prevent, caught by writing to `$HOME` from inside the sandbox.
+
+- Verified against a real `hermes -z` turn (`OK`, exit 0) before shipping, not only against a stub: a sandbox that
+  breaks the agent is worse than none.
+
+### Fixed
+
+- **`run` ignored `extends`.** It parsed the recipe file directly instead of using the shared loader, so a child
+  recipe never inherited `bootstrap`, `skills` or (now) `agentSandbox`. `--recipe wild-west-boot` ran without the
+  `bun install` bootstrap that lives in its parent — the gate would have failed for a reason that has nothing to do
+  with the change. `run` now resolves the chain like every other consumer.
+
+### Verified
+
+- Stub agent inside the sandbox: `home-write=DENIED`, worktree write succeeded, gate PASS.
+- `hermes -z` inside the sandbox: `OK`.
+- `run --recipe wild-west-boot` now logs `→ bootstrap: bun install --frozen-lockfile` (inherited).
+
 ## [0.13.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` (the skill lists the status

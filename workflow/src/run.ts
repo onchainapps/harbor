@@ -21,7 +21,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
 import { judgeLocal, parseSlice, section } from "./intake.ts";
-import { pickGate } from "./recipe.ts";
+import { loadRecipe, pickGate } from "./recipe.ts";
 import { fetchResearch } from "./research.ts";
 import { runKey } from "./paths.ts";
 
@@ -201,14 +201,17 @@ async function main(): Promise<number> {
   }
   let bootstrap: string[] = [];
   let skills: string[] = [];
+  let agentSandbox: "none" | "bwrap" = "none";
   if (o.recipe) {
-    const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
-    if (existsSync(rp)) {
-      const r = (await Bun.file(rp).json()) as { bootstrap?: string[]; skills?: string[] };
+    // Use the shared loader, not raw JSON: a recipe that `extends` another must inherit its bootstrap, skills and
+    // sandbox settings, and reading the file directly silently dropped all three.
+    try {
+      const r = await loadRecipe(o.recipe);
       bootstrap = r.bootstrap ?? [];
       skills = r.skills ?? [];
-    } else {
-      logWarn(`! recipe not found at ${rp} — the gate will run with no recipe`);
+      agentSandbox = r.agentSandbox ?? "none";
+    } catch (err) {
+      logWarn(`! ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -374,7 +377,37 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     const promptPath = join(ROOT, ".harbor", `prompt-${key}.md`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
     await Bun.write(promptPath, prompt);
-    const agentCmd = o.agent ? ["bash", "-lc", o.agent] : cmd;
+    // The agent is the biggest attack surface in the loop: more tools than the gate, and until now full filesystem
+    // access. `agentSandbox: "bwrap"` gives it a read-only root, its own state dir writable, network, and the
+    // worktree — nothing else. Verified against a real `hermes -z` turn before this shipped.
+    const home = process.env.HOME ?? "";
+    const agentCmdRaw = o.agent ? ["bash", "-lc", o.agent] : cmd;
+    // Bind the minimum: the agent's own state (writable), package caches (read-only), sockets. Everything else in
+    // $HOME stays read-only — binding all of $HOME writable would let it edit every other project on the machine.
+    const binds: string[] = [];
+    const bind = (p: string, rw = true) => {
+      if (existsSync(p)) binds.push(rw ? "--bind" : "--ro-bind", p, p);
+    };
+    bind(join(home, ".hermes"));          // config, auth, sessions
+    bind(join(home, ".cache"));           // tool caches
+    bind(join(home, ".bun"), false);      // bun's install cache is read-only
+    bind("/run");                         // sockets some CLIs expect
+    const agentCmd =
+      agentSandbox === "bwrap"
+        ? [
+            "bwrap",
+            "--ro-bind", "/", "/",
+            "--dev", "/dev",
+            "--proc", "/proc",
+            "--tmpfs", "/tmp",
+            ...binds,
+            "--bind", wt, wt,               // the only project tree it can write
+            "--die-with-parent",
+            "--unshare-pid",
+            "--chdir", wt,
+            ...agentCmdRaw,
+          ]
+        : agentCmdRaw;
     // Usage is the ledger's headline number; without it cost-per-accepted-change is a fiction.
     const usagePath = join(ROOT, ".harbor", `usage-${key}.json`);
     await mkdir(join(ROOT, ".harbor"), { recursive: true });
