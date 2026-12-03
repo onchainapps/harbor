@@ -56,6 +56,35 @@ Mechanical, reproducible criteria only.
     const s = parse(template, "01-x.md");
     expect(s.hasAcceptance).toBe(false);
   });
+
+  test("refuses the shipped template's placeholder bullets (harbor new writes Status: ready)", () => {
+    const template = `# 05-placeholder — temporary repro
+
+**Status:** ready
+**Size:** S
+**Depends on:** none
+
+## Task
+
+One paragraph, outcomes not activities.
+
+## Acceptance
+
+Mechanical, reproducible criteria only.
+
+1. \`<command>\` exits 0.
+2. \`<test file>\` contains a test that fails before this change and passes after.
+3. Behavioural: \`<observable outcome>\`.
+
+## Files
+
+- **May create/modify:** \`src/…\`, \`tests/…\`
+- **Must not touch:** \`package.json\`
+`;
+    const s = parse(template, "05-placeholder.md");
+    expect(s.hasAcceptance).toBe(false);
+    expect(judge(s, [s]).eligible).toBe(false);
+  });
 });
 
 describe("intake refusal", () => {

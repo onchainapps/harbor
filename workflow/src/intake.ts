@@ -87,7 +87,11 @@ export function parseSlice(file: string, text: string): Slice {
   const acceptanceBody = section(text, "Acceptance");
   const filesBody = section(text, "Files");
   // A section that still says "Mechanical, reproducible criteria only." is the template, not a plan.
+  // So are the template's placeholder bullets (`<command>`, `<test file>`, `<observable outcome>` …):
+  // `harbor new` writes Status: ready, so without this an untouched card is eligible.
+  const TEMPLATE_PLACEHOLDER = /<\s*(command|test file|observable outcome|skill|near-miss skill|NN|title)\s*>/i;
   const substance = (body: string) =>
+    !TEMPLATE_PLACEHOLDER.test(body) &&
     body
       .split("\n")
       .map((l) => l.trim())
