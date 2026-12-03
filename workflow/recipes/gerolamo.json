@@ -2,11 +2,27 @@
   "name": "gerolamo",
   "repo": "/media/bakon/data/Dev/HarmonicLabs/gerolamo",
   "base": "master",
-  "protect": ["src/config/", "docs/parity/"],
-  "bootstrap": ["bun install --frozen-lockfile"],
+  "protect": [
+    "src/config/preprod/",
+    "src/config/preview/",
+    "src/config/mainnet/",
+    "src/config/devnet/",
+    "docs/parity/"
+  ],
+  "bootstrap": [
+    "bun install --frozen-lockfile"
+  ],
   "notes": "Fast loop gate, measured 2026-12-03: typecheck 8.5 s; consensus rules 264 tests in 2.6 s (37 files). The full src+desktop suite lives in gerolamo-full; keep this one under ~60 s. base is master (not main).",
   "steps": [
-    { "id": "typecheck", "cmd": "bun x tsc --noEmit -p tsconfig.json", "timeoutSec": 300 },
-    { "id": "rules", "cmd": "bun test ./src/consensus/rules --timeout 30000", "timeoutSec": 180 }
+    {
+      "id": "typecheck",
+      "cmd": "bun x tsc --noEmit -p tsconfig.json",
+      "timeoutSec": 300
+    },
+    {
+      "id": "rules",
+      "cmd": "bun test ./src/consensus/rules --timeout 30000",
+      "timeoutSec": 180
+    }
   ]
 }

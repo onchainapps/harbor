@@ -2,11 +2,27 @@
   "name": "gerolamo-full",
   "repo": "/media/bakon/data/Dev/HarmonicLabs/gerolamo",
   "base": "master",
-  "protect": ["src/config/", "docs/parity/"],
-  "bootstrap": ["bun install --frozen-lockfile"],
+  "protect": [
+    "src/config/preprod/",
+    "src/config/preview/",
+    "src/config/mainnet/",
+    "src/config/devnet/",
+    "docs/parity/"
+  ],
+  "bootstrap": [
+    "bun install --frozen-lockfile"
+  ],
   "notes": "Pre-merge gate: the full src suite plus the desktop suite (package.json test script), timeout 30 min. The loop gate is gerolamo (typecheck + consensus rules, ~11 s).",
   "steps": [
-    { "id": "typecheck", "cmd": "bun x tsc --noEmit -p tsconfig.json", "timeoutSec": 300 },
-    { "id": "test-all", "cmd": "bun run test", "timeoutSec": 1800 }
+    {
+      "id": "typecheck",
+      "cmd": "bun x tsc --noEmit -p tsconfig.json",
+      "timeoutSec": 300
+    },
+    {
+      "id": "test-all",
+      "cmd": "bun run test",
+      "timeoutSec": 1800
+    }
   ]
 }
