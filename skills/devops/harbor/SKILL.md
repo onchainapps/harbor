@@ -73,10 +73,18 @@ template card is never eligible — fill `## Acceptance` and `## Files` before e
 A slice may carry a `## Research` section listing URLs. The runner has already fetched them into `research/` and set
 `HARBOR_RESEARCH_DIR` — read those files before writing code.
 
+- If `research/NOTES.md` exists, start there: those are per-source summaries with **one verbatim quote each** and an
+  `UNVERIFIED:` line saying what that source does not establish.
 - Cite what you used; `research/SOURCES.md` says which sources came back and which failed.
 - **Never fill a failed source from memory.** Stop and name the URL you need — that is a `needs-decision`.
 - You have no browser. That is deliberate: an unfetchable claim is unverifiable, and the gate cannot tell confident
   nonsense from correct API usage.
+
+## If a reviewer rejects your work
+
+`harbor review` (or `review: true` in the recipe) is a second agent reading your diff with a rubric. A rejection is
+**not** a failed test and not something to argue with in the diff — read the reasons, fix the code, or stop and put
+the disagreement in the PR body. You may not edit the rubric, skip the review, or "verify" by assertion.
 
 ## Gate vs guardrail — two different questions
 

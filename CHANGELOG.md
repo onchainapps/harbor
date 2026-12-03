@@ -11,6 +11,17 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.15.1] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill is the change.
+
+### Changed
+
+- **The skill now covers the two sub-agent paths.** It says to start at `research/NOTES.md` when it exists (per-source
+  summaries with one quote each and an `UNVERIFIED:` line), and that a `review` rejection is neither a failed test
+  nor a thing to argue with inside the diff — read the reasons, fix the code, or put the disagreement in the PR body.
+  It also states the agent may not edit the rubric, skip the review, or "verify" by assertion.
+
 ## [0.15.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
