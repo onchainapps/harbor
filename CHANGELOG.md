@@ -11,6 +11,30 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.9.3] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Fixed
+
+- **An untouched card was eligible.** `harbor new` writes `**Status:** ready` but left the template's placeholder
+  bullets (`<command>`, `<test file>`, `<observable outcome>`, `<skill>`, `<near-miss skill>`, `<title>`), and
+  `substance()` only rejected the section when it still read "Mechanical, reproducible criteria only." So a card
+  nobody had filled could be claimed by the loop. The section is now refused while any placeholder remains —
+  no status flip needed. Reported and fixed in PR #2, verified both ways: eligible on `main` before, refused after.
+- **The guard's refusal message called every protected path a "held-out test".** A protected recipe now says what
+  it is: *paths a recipe lists under `protect` are a human decision*.
+
+### Added
+
+- **harbor gates itself** (`workflow/recipes/harbor.json`, `primary`). Its own PRs were checked by hand, so
+  "bun test and tsc passed" was a claim in a PR body rather than a verdict with a digest. The recipe protects
+  `workflow/recipes/`, `workflow/templates/`, `AGENTS.md` and `POINTERS.md` — a change to what "done" means is a
+  human decision, and the guard now refuses it before any step runs. Verified: editing a recipe fails the gate
+  in 4ms without running anything; restoring it passes in 0.9s.
+- Two recipes for `HarmonicLabs/gerolamo` (`gerolamo` fast gate, `gerolamo-full` pre-merge), merged with PR #2 and
+  independently run: PASS 10.2s, 264 consensus tests in 2.21s.
+
 ## [0.9.2] — 2026-12-02
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

@@ -1,6 +1,6 @@
 {
   "name": "harbor",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "type": "module",
   "description": "A workflow for building software with agents: gate before loop, loop never merges. Bun/TypeScript.",

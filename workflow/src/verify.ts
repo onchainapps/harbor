@@ -228,7 +228,10 @@ async function runGuard(repo: string, protect: string[], base: string): Promise<
     ms: Math.round(performance.now() - t0),
     status: hits.length ? "failed" : "passed",
     tail: hits.length
-      ? [`held-out path modified: ${hits.join(", ")}`, "Reverse the change; held-out tests are not the agent's to edit."]
+      ? [
+          `protected path modified: ${hits.join(", ")}`,
+          "Reverse the change; paths a recipe lists under `protect` are a human decision, not the agent's.",
+        ]
       : [`${changed.length} changed path(s), none protected`],
   };
 }
