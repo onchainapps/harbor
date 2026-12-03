@@ -174,7 +174,98 @@ export async function fetchResearch(opts: {
   return { dir, sources: fetched, manifest };
 }
 
-/* ------------------------------------------------------------------- CLI */
+/* ------------------------------------------------------------------- fan-out */
+
+/** Hard ceiling on summariser agents. A slice that needs more than this is a research task, not a code slice. */
+export const MAX_NOTE_AGENTS = 6;
+
+export interface NoteResult {
+  source: string;
+  note: string;
+  ok: boolean;
+  bytes: number;
+  noteText: string;
+}
+
+const NOTE_RUBRIC = `You are summarising ONE source for another agent that will write code from it.
+
+Read the file named in $HARBOR_NOTE_SOURCE. Write $HARBOR_NOTE_OUT with:
+
+- 3 to 6 bullets: only what bears on the task in $HARBOR_TASK_FILE. Nothing general, nothing encyclopaedic.
+- One verbatim quote (a single line, in \`backticks\`) that the writer could cite as evidence.
+- A final line \`UNVERIFIED: <what this source does NOT establish>\` — the gap matters more than the summary.
+
+Do not write code. Do not touch any other file. If the source does not answer the task, say so in one line and stop.`;
+
+/**
+ * One summariser agent per source, in parallel. The point is not extra tokens — it is that the agent writing the
+ * code gets short, cited notes instead of a 100 kB page, and each note states what its source does NOT prove.
+ */
+export async function summariseSources(opts: {
+  sources: FetchedSource[];
+  worktree: string;
+  agentCmd?: string;
+  profile?: string;
+  taskFile: string;
+  concurrency?: number;
+}): Promise<NoteResult[]> {
+  const usable = opts.sources.filter((s) => s.ok).slice(0, MAX_NOTE_AGENTS);
+  if (!usable.length) return [];
+
+  const limit = Math.max(1, Math.min(opts.concurrency ?? 3, usable.length));
+  const results: NoteResult[] = [];
+  let cursor = 0;
+
+  const worker = async () => {
+    for (;;) {
+      const i = cursor++;
+      const s = usable[i];
+      if (!s) return;
+      const notePath = join(opts.worktree, "research", `${s.name}.note.md`);
+      const cmd = opts.agentCmd
+        ? ["bash", "-lc", opts.agentCmd]
+        : ["hermes", "-z", NOTE_RUBRIC, ...(opts.profile ? ["-p", opts.profile] : [])];
+      const proc = Bun.spawn(cmd, {
+        cwd: opts.worktree,
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          ...process.env,
+          HARBOR_NOTE_SOURCE: join(opts.worktree, "research", `${s.name}.txt`),
+          HARBOR_NOTE_OUT: notePath,
+          HARBOR_TASK_FILE: opts.taskFile,
+        },
+      });
+      await proc.exited;
+      const exists = existsSync(notePath);
+      const noteText = exists ? await Bun.file(notePath).text() : "";
+      results.push({
+        source: s.name,
+        note: `research/${s.name}.note.md`,
+        ok: exists && noteText.trim().length > 40,
+        bytes: noteText.length,
+        noteText: noteText.trim(),
+      });
+    }
+  };
+
+  await Promise.all(Array.from({ length: limit }, worker));
+  results.sort((a, b) => a.source.localeCompare(b.source));
+
+  const index = [
+    `# Notes for ${opts.taskFile.split("/").pop()}`,
+    "",
+    `${results.filter((r) => r.ok).length}/${results.length} sources summarised.`,
+    "",
+    "| source | note | bytes |",
+    "|---|---|---|",
+    ...results.map((r) => `| \`${r.source}\` | ${r.ok ? `\`${r.note}\`` : "**failed**"} | ${r.bytes} |`),
+    "",
+  ].join("\n");
+  await Bun.write(join(opts.worktree, "research", "NOTES.md"), index);
+
+  return results;
+}
 
 if (import.meta.main) {
   const argv = Bun.argv.slice(2);

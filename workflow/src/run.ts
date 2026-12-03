@@ -22,8 +22,9 @@ import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
 import { judgeLocal, parseSlice, section } from "./intake.ts";
 import { loadRecipe, pickGate } from "./recipe.ts";
-import { fetchResearch } from "./research.ts";
+import { fetchResearch, summariseSources } from "./research.ts";
 import { runKey } from "./paths.ts";
+import { runReview } from "./review.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -54,6 +55,8 @@ interface Opts {
   json: boolean;
   /** Override the agent with an arbitrary command (stub/script). Used to test the loop without an LLM. */
   agent: string;
+  /** Summariser agents over `## Research` sources. 0 = off; the recipe may set a default. */
+  researchAgents: number;
 }
 
 function parse(): Opts {
@@ -88,6 +91,7 @@ function parse(): Opts {
     strict: argv.includes("--strict"),
     json: argv.includes("--json"),
     agent: argv.includes("--agent") ? (arg("--agent") ?? "") : "",
+    researchAgents: Number(arg("--research-agents") ?? "0") || 0,
   };
 }
 
@@ -202,6 +206,8 @@ async function main(): Promise<number> {
   let bootstrap: string[] = [];
   let skills: string[] = [];
   let agentSandbox: "none" | "bwrap" = "none";
+  let wantReview = false;
+  let recipeResearchNotes = 0;
   if (o.recipe) {
     // Use the shared loader, not raw JSON: a recipe that `extends` another must inherit its bootstrap, skills and
     // sandbox settings, and reading the file directly silently dropped all three.
@@ -210,6 +216,8 @@ async function main(): Promise<number> {
       bootstrap = r.bootstrap ?? [];
       skills = r.skills ?? [];
       agentSandbox = r.agentSandbox ?? "none";
+      wantReview = r.review === true;
+      recipeResearchNotes = r.researchNotes ?? 0;
     } catch (err) {
       logWarn(`! ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -340,6 +348,21 @@ async function main(): Promise<number> {
     const ok = research.sources.filter((s) => s.ok).length;
     log(`→ research: ${ok}/${research.sources.length} sources → ${research.dir.replace(o.repo, ".")}`);
     for (const s of research.sources.filter((x) => !x.ok)) logWarn(`  ! ${s.name}: ${s.note}`);
+
+    // Fan-out: one summariser per source, bounded. The writer then gets short cited notes and an explicit
+    // "UNVERIFIED: ..." line per source, instead of a page it will skim.
+    const width = o.researchAgents || recipeResearchNotes;
+    if (width > 0) {
+      const notes = await summariseSources({
+        sources: research.sources,
+        worktree: wt,
+        agentCmd: o.agent || undefined,
+        profile: o.profile || undefined,
+        taskFile: o.slice,
+        concurrency: width,
+      });
+      log(`→ research notes: ${notes.filter((n) => n.ok).length}/${notes.length} summarised`);
+    }
   }
   // The worktree path goes in the prompt, in capitals, because a profile with project history will happily walk
   // back to the checkout it remembers. That is exactly how one run committed three times in `client/`.
@@ -526,6 +549,25 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     logWarn(why || "(no output at all)");
   }
   log(`→ gate: ${verdict} (${status}) ${digest}`);
+
+  // 4b. Adversarial review — read-only: it reads the diff as text, gets no checkout, and cannot write. A gate says
+  // "it compiles and the tests pass"; this asks whether a maintainer would merge it. A rejection opens nothing.
+  if (verdict === "pass" && wantReview && !o.dryRun) {
+    const rv = await runReview({
+      repo: o.repo,
+      base: baseSha,
+      head: branch,
+      sliceText,
+      agentCmd: o.agent || undefined,
+      profile: o.profile || undefined,
+    });
+    log(`→ review: ${rv.verdict} · ${rv.diffBytes} bytes${rv.truncated ? " (truncated)" : ""} · ${rv.ms}ms`);
+    for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
+    if (rv.verdict !== "merge") {
+      verdict = "fail";
+      status = `review-${rv.verdict}`;
+    }
+  }
 
   // 5. land it (never merge, never main)
   let pr = "";

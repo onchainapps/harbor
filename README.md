@@ -86,6 +86,8 @@ and the digest in its name no longer matches.
 | `ports` | ports the gate needs exclusively (dev server, zone socket). If one is already listening the verdict is `blocked`, not a mysterious failure inside a browser timeout |
 | `sandbox` | `"bwrap"` — run each gate **step** with a read-only root and the worktree writable |
 | `agentSandbox` | `"bwrap"` — same for the **agent**: read-only root, `~/.hermes` + caches bound, worktree writable, network. Everything else in `$HOME` stays read-only |
+| `review` | `true` — read-only adversarial review before any PR. `VERDICT: merge` proceeds; `reject` keeps the branch and opens nothing |
+| `researchNotes` | summariser agents over the slice's `## Research` sources, in parallel (0 = off) |
 | `steps[].required` | default `true`; `false` = advisory |
 | `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
 

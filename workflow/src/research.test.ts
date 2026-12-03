@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_SOURCES, fetchResearch, researchSources } from "./research.ts";
+import { MAX_SOURCES, fetchResearch, researchSources, summariseSources, type FetchedSource } from "./research.ts";
 
 const FETCH = new URL("../../fetch.ts", import.meta.url).pathname;
 
@@ -130,5 +130,57 @@ describe("fetching into the worktree", () => {
     expect(res).toBeNull();
     expect(existsSync(join(other, "research"))).toBe(false);
     await rm(other, { recursive: true, force: true });
+  });
+});
+
+describe("summariser fan-out", () => {
+  const source = (name: string): FetchedSource => ({
+    name,
+    url: `http://example.invalid/${name}`,
+    ok: true,
+    chars: 500,
+    note: "ok",
+    file: `research/${name}.txt`,
+  });
+
+  test("one summariser per source, notes indexed, failures recorded", async () => {
+    const worktree = await mkdtemp(join(tmpdir(), "harbor-notes-run-"));
+    await Bun.write(join(worktree, "research", "alpha.txt"), "source alpha text");
+    await Bun.write(join(worktree, "research", "beta.txt"), "source beta text");
+
+    // Writes a real note for alpha, nothing for beta: the failure path must be visible, not silent.
+    const script = `case "$HARBOR_NOTE_SOURCE" in *alpha*) printf -- "- bullet one\\n- bullet two\\n\\nUNVERIFIED: nothing else\\n" > "$HARBOR_NOTE_OUT";; esac`;
+
+    const notes = await summariseSources({
+      sources: [source("alpha"), source("beta")],
+      worktree,
+      agentCmd: script,
+      taskFile: join(worktree, "tasks/01.md"),
+      concurrency: 2,
+    });
+
+    expect(notes.length).toBe(2);
+    expect(notes.find((n) => n.source === "alpha")!.ok).toBe(true);
+    expect(notes.find((n) => n.source === "beta")!.ok).toBe(false);
+
+    const index = await Bun.file(join(worktree, "research", "NOTES.md")).text();
+    expect(index).toContain("1/2 sources summarised");
+    expect(index).toContain("alpha.note.md");
+    expect(index).toContain("**failed**");
+
+    await rm(worktree, { recursive: true, force: true });
+  });
+
+  test("no usable sources means no agents are spawned", async () => {
+    const worktree = await mkdtemp(join(tmpdir(), "harbor-notes-empty-"));
+    const notes = await summariseSources({
+      sources: [{ ...source("dead"), ok: false }],
+      worktree,
+      agentCmd: "echo should-not-run",
+      taskFile: "x.md",
+    });
+    expect(notes).toEqual([]);
+    expect(existsSync(join(worktree, "research", "NOTES.md"))).toBe(false);
+    await rm(worktree, { recursive: true, force: true });
   });
 });

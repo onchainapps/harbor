@@ -61,6 +61,13 @@ export interface Recipe {
    * state directory must stay writable or it cannot log in, keep sessions, or write evidence.
    */
   agentSandbox?: "none" | "bwrap";
+  /**
+   * Run a read-only adversarial review on the branch before the loop opens a PR. A gate proves it compiles; this
+   * asks whether a maintainer would merge it. Rejection keeps the branch and opens nothing.
+   */
+  review?: boolean;
+  /** How many summariser agents may run over this slice's `## Research` sources in parallel. 0 = off. */
+  researchNotes?: number;
   steps: Step[];
 }
 
@@ -100,6 +107,8 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
       repo: raw.repo ?? parent.repo,
       sandbox: raw.sandbox ?? parent.sandbox,
       agentSandbox: raw.agentSandbox ?? parent.agentSandbox,
+      review: raw.review ?? parent.review,
+      researchNotes: raw.researchNotes ?? parent.researchNotes,
       ports: raw.ports ?? parent.ports,
       // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,
       // not of a family. Inheriting it made every child tie with its parent and fall back to name length.

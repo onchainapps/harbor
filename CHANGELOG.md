@@ -11,6 +11,27 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.15.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+Two shapes of sub-agent, both bounded by one rule: **they read and propose, they never write code.**
+
+### Added
+
+- **Adversarial review — `harbor review`, and `review: true` in a recipe.** A gate proves it compiles; a reviewer asks whether a maintainer would merge it. The gap between "passes CI" and "a human takes it" is about 24 points, and a read-only reviewer is the cheap way to attack it.
+
+  - reads the diff **as text** — no checkout, no writes, nothing to corrupt
+  - must answer `VERDICT: merge` or `VERDICT: reject`; anything else is `unparseable`, never a pass
+  - rejects for scope creep, no test, unhandled edges, or dishonesty (weakened test, "verified" with no command)
+  - with `review: true`, a rejection keeps the branch and opens no PR (`status: review-reject`)
+
+- **Research fan-out — `--research-agents N`, and `researchNotes` in a recipe.** One summariser per fetched source, in parallel (max 6), each writing `research/<name>.note.md` with bullets, one verbatim quote, and an `UNVERIFIED: …` line. The writing agent gets short cited notes plus an explicit statement of what each source does *not* establish. `research/NOTES.md` indexes them; a failed summariser is recorded as **failed**, not dropped.
+
+### Verified
+
+67 tests (8 new). End to end: gate pass → review reject → no PR, branch kept; gate pass → review merge → PR path. Fan-out: 2 sources → 2 notes in parallel + `NOTES.md`, gate passed on `research/NOTES.md`.
+
 ## [0.14.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
