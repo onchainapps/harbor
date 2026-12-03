@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="harbor — gate before loop. the loop never merges.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C1523"/>
+      <stop offset="1" stop-color="#05080E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.38" r="0.55">
+      <stop offset="0" stop-color="#F59E0B" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111C2E"/>
+      <stop offset="1" stop-color="#070C14"/>
+    </linearGradient>
+    <linearGradient id="horizon3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F59E0B" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#F59E0B"/>
+      <stop offset="1" stop-color="#F59E0B" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+
+  <!-- mark, 220px, centred -->
+  <g transform="translate(530, 96) scale(0.43)">
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#sky3)"/>
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#22314A" stroke-width="4"/>
+    <rect x="132" y="378" width="248" height="18" rx="9" fill="url(#horizon3)"/>
+    <path d="M156 262 L226 332 L366 188" fill="none" stroke="#F1F5F9" stroke-width="52"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="366" cy="188" r="16" fill="#F59E0B"/>
+    <circle cx="366" cy="188" r="30" fill="none" stroke="#F59E0B" stroke-opacity="0.35" stroke-width="4"/>
+  </g>
+
+  <text x="640" y="400" text-anchor="middle" fill="#F1F5F9"
+        font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="116" font-weight="600" letter-spacing="-2">harbor</text>
+
+  <text x="640" y="466" text-anchor="middle" fill="#94A3B8"
+        font-family="ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace"
+        font-size="30">gate before loop · the loop never merges</text>
+
+  <text x="640" y="546" text-anchor="middle" fill="#475569"
+        font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="24">verification gate for agent-built software</text>
+</svg>

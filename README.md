@@ -1,6 +1,12 @@
-# harbor
+<p align="center">
+  <img src="assets/harbor-mark.svg" width="132" alt="harbor">
+</p>
 
-Gate before loop. The loop never merges.
+<h1 align="center">harbor</h1>
+
+<p align="center"><strong>Gate before loop. The loop never merges.</strong></p>
+
+---
 
 **This file is written for an agent first.** It is the operating manual. Humans: the last section is yours.
 
