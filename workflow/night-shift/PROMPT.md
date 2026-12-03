@@ -26,6 +26,17 @@ The slice below is the whole job. Read it twice.
 - **Never guess.** If a decision is yours to make that only the human can make (a price, a name, two designs
   with a trade-off), stop and ask.
 
+## If the slice gave you sources
+
+When the slice has a `## Research` section, the runner has already fetched those pages into `research/` and set
+`HARBOR_RESEARCH_DIR`. Read them before you write code.
+
+- **Cite what you used**: `research/SOURCES.md` lists which sources came back and which failed.
+- **Do not fill a gap from memory.** If a source failed and your change depends on it, stop and say which URL you
+  need — that is a `needs-decision`, not an invitation to invent an API.
+- **You have no browser.** There is no web tool in this loop on purpose: an unfetchable claim is unverifiable, and
+  the gate cannot tell confident nonsense from correct API usage.
+
 ## How to ask, instead of guessing
 
 If you are blocked on a decision:

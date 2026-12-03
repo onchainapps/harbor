@@ -40,6 +40,14 @@ acceptance criterion is actually checked. Leave empty if the repo recipe already
 - `types: bunx tsc --noEmit`
 - `unit: bun test tests/some-file.test.ts`
 
+## Research
+
+Optional. URLs the agent is allowed to read, one per line — `label = url`, `[label](url)`, or a bare URL. The
+runner fetches them **before** the agent starts and puts the text in `research/`, with `research/SOURCES.md`
+recording which came back. Max 12. The agent has no browser: this list is the only outside world it gets.
+
+- `docs = https://example.com/library/api`
+
 ## Loaded skills
 
 - `<skill>`: why this slice needs it

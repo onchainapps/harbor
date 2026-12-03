@@ -22,6 +22,7 @@ import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
 import { judgeLocal, parseSlice, section } from "./intake.ts";
 import { pickGate } from "./recipe.ts";
+import { fetchResearch } from "./research.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -323,6 +324,19 @@ async function main(): Promise<number> {
   }
 
   // 3. the agent
+  // Research first: if the slice names URLs, fetch them into the worktree as text. The agent gets sources it can
+  // cite, not a browser it can wander in. Failures are recorded in research/SOURCES.md rather than swallowed.
+  const research = await fetchResearch({
+    sliceText,
+    worktree: wt,
+    slug,
+    fetchScript: join(ROOT, "fetch.ts"),
+  });
+  if (research) {
+    const ok = research.sources.filter((s) => s.ok).length;
+    log(`→ research: ${ok}/${research.sources.length} sources → ${research.dir.replace(o.repo, ".")}`);
+    for (const s of research.sources.filter((x) => !x.ok)) logWarn(`  ! ${s.name}: ${s.note}`);
+  }
   // The worktree path goes in the prompt, in capitals, because a profile with project history will happily walk
   // back to the checkout it remembers. That is exactly how one run committed three times in `client/`.
   const header = `## WORK IN THIS DIRECTORY AND NOWHERE ELSE
@@ -375,6 +389,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       HARBOR_PROMPT_FILE: promptPath,
       HARBOR_WORKTREE: wt,
       HARBOR_SLICE: slug,
+      ...(research ? { HARBOR_RESEARCH_DIR: research.dir } : {}),
     });
     agentOk = ran.code === 0;
     lastAgentText = ran.text;

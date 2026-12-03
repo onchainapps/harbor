@@ -11,6 +11,36 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.10.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`## Research` in a slice — a bounded, human-approved window on the outside world.** A slice lists URLs
+  (`label = url`, `[label](url)`, or bare); the runner fetches them with the repo's own `fetch.ts` *before* the
+  agent starts, writes the text to `research/`, records each result in `research/SOURCES.md`, and exports
+  `HARBOR_RESEARCH_DIR`. Max 12 sources.
+
+Why not a browser: the gate cannot verify a claim about the world. An agent that browses can return confident,
+wrong API usage that typechecks and passes. What it *can* have is a fixed set of pages chosen by a human, fetched
+deterministically — same slice, same inputs — that it can cite.
+
+The prompt now says so explicitly: cite `research/SOURCES.md`, never fill a failed source from memory, and stop
+with a `needs-decision` naming the URL instead of inventing an API.
+
+### Verified
+
+- 9 new tests (parsing three URL shapes, dedupe, cap, prose ignored; fetch into a worktree against a local
+  server; a dead URL recorded as failed rather than dropped). 49 tests total.
+- End to end on a scratch repo: `research: 1/1 sources` → stub agent read `$HARBOR_RESEARCH_DIR` and wrote a
+  file from the fetched text → gate PASS `f97a8c97`.
+
+### Fixed while building this
+
+- `research/` originally reported `0/1 usable` on a **successful** fetch, because it scraped `fetch.ts`'s
+  human-facing stdout. It now reads the `SOURCE`/`STATUS`/`CHARS` header that `fetch.ts` writes into each file.
+
 ## [0.9.3] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`. No skill change.
