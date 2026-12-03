@@ -1,0 +1,18 @@
+{
+  "name": "harbor",
+  "primary": true,
+  "repo": "/media/bakon/data/Dev/bakons/agentic-development",
+  "base": "main",
+  "protect": [
+    "workflow/recipes/",
+    "workflow/templates/",
+    "AGENTS.md",
+    "POINTERS.md"
+  ],
+  "bootstrap": ["bun install --frozen-lockfile"],
+  "notes": "harbor gates itself. Before this, its own PRs were checked by hand — 'bun test and tsc passed' was a claim in a PR body, not a verdict with a digest. Deliberately protects the recipe directory: a change to what 'done' means is a human decision, so the gate refuses it before any step runs. Measured 2026-12-03: typecheck ~1s, 40 tests ~0.1s.",
+  "steps": [
+    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
+    { "id": "test", "cmd": "bun test", "timeoutSec": 300 }
+  ]
+}
