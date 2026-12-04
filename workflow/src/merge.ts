@@ -40,7 +40,7 @@ async function git(repo: string, args: string[]): Promise<{ code: number; out: s
  * A merged slice is a finished slice. Without this the queue serves the same card every cycle and the loop
  * redoes work it already merged — the single worst failure mode an unattended loop can have.
  */
-async function markDone(repo: string, slug: string): Promise<boolean> {
+export async function markDone(repo: string, slug: string): Promise<boolean> {
   const file = join(repo, "tasks", `${slug}.md`);
   if (!existsSync(file)) return false;
   const text = await Bun.file(file).text();
@@ -214,4 +214,7 @@ async function main(): Promise<number> {
   return 0;
 }
 
-process.exit(await main());
+// Guard: this module is importable — sync.ts imports markDone from here, and an unguarded
+// `process.exit(await main())` made importing it run the whole CLI (which then exited on
+// 'no gate for this repo' before the caller did anything).
+if (import.meta.main) process.exit(await main());

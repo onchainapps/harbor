@@ -252,4 +252,7 @@ async function main(): Promise<number> {
   return ready ? 0 : 1;
 }
 
-process.exit(await main());
+// Guard: this module is importable — sync.ts imports markDone from here, and an unguarded
+// `process.exit(await main())` made importing it run the whole CLI (which then exited on
+// 'no gate for this repo' before the caller did anything).
+if (import.meta.main) process.exit(await main());

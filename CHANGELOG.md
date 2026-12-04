@@ -11,6 +11,44 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.18.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Added
+
+- **`harbor sync` — harbor learns what happened while nobody was looking.** Until now `review: "merged"` was only
+  ever written by harbor's own `merge`, so a PR merged by a human in the forge left the ledger row `pending`
+  forever, the local trunk drifted behind origin, and `intake` would re-serve a slice whose PR had already landed.
+
+  The check is **ancestry, not a forge API**: a merged PR is a branch that is now an ancestor of `origin/<trunk>`.
+  That works with GitHub, with a bare remote, and with a repo that has no remote at all.
+
+  ```
+  sync  /path/to/repo
+    reference        origin/main (fetched) · local trunk fast-forwarded
+    landed elsewhere 1
+      · night/01-x — merged upstream, slice marked done
+    still open       1: night/02-y
+  ```
+
+  - fast-forwards the local trunk before marking anything done (otherwise the task commit lands on a stale tree)
+  - appends one ledger row per landed slice, and **not one per cycle** — sync runs every cycle in `watch`
+  - `--prune` removes the worktree and branch once it has landed
+
+- `watch` runs `sync` at the top of every cycle, before reviewing or draining.
+
+### Fixed
+
+- **Importing `merge.ts` ran its CLI.** `process.exit(await main())` was unguarded at module scope, so `sync.ts`
+  — which imports `markDone` from it — executed merge's entry point and died on *"no gate for this repo"* before
+  doing anything. Six modules had the same shape; all now guard on `import.meta.main`.
+
+### Verified
+
+75 tests (3 new, against a bare remote and a second clone standing in for "a human clicked Merge"). Idempotent:
+a second sync re-reports the landed branch but re-closes nothing. Ledger row count is unchanged across two runs.
+
 ## [0.17.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`. No skill change.

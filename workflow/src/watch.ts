@@ -13,7 +13,7 @@
  * Usage:
  *   bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900]
  *                             [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]
- *                             [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N]
+ *                             [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]
  *
  * Exit: 0 ran to completion · 1 stopped on failures · 2 usage
  */
@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeF
 import { join, resolve } from "node:path";
 import { pickGate } from "./recipe.ts";
 import { reviewPending } from "./review.ts";
+import { syncRepo } from "./sync.ts";
 import { readLedger, summarise } from "./ledger.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -71,7 +72,7 @@ async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]",
     );
     return 2;
   }
@@ -176,6 +177,19 @@ async function main(): Promise<number> {
     }
     cycles++;
 
+    // 2a-1. Learn what happened while nobody was looking: a human may have merged a PR in the forge, which makes
+    // the branch an ancestor of origin/trunk. Without this the loop re-serves slices whose PRs already landed.
+    if (!dry) {
+      try {
+        const s = await syncRepo({ repo, trunk: "main" });
+        if (s.landedElsewhere.length) {
+          logLine(`cycle ${cycles} · merged upstream: ${s.landedElsewhere.map((x) => x.branch).join(", ")}`);
+        }
+      } catch (err) {
+        logLine(`cycle ${cycles} · sync failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
     // 2a0. Review the backlog first, so the drain has verdicts to act on.
     if (reviewPendingFlag && !dry) {
       const batch = await reviewPending({ repo, profile, agentCmd: agentOverride || undefined, max: maxReviews });
@@ -247,4 +261,7 @@ async function main(): Promise<number> {
   return failures >= maxFailures ? 1 : 0;
 }
 
-process.exit(await main());
+// Guard: this module is importable — sync.ts imports markDone from here, and an unguarded
+// `process.exit(await main())` made importing it run the whole CLI (which then exited on
+// 'no gate for this repo' before the caller did anything).
+if (import.meta.main) process.exit(await main());

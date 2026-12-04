@@ -693,4 +693,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   return 0;
 }
 
-process.exit(await main());
+// Guard: this module is importable — sync.ts imports markDone from here, and an unguarded
+// `process.exit(await main())` made importing it run the whole CLI (which then exited on
+// 'no gate for this repo' before the caller did anything).
+if (import.meta.main) process.exit(await main());
