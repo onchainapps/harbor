@@ -105,7 +105,10 @@ async function main(): Promise<number> {
       return run("merge.ts", rest);
 
     case "watch":
-      return run("watch.ts", rest);
+      // `harbor watch install|status|uninstall` manages the timer; bare `harbor watch` runs the loop.
+      return ["install", "status", "uninstall"].includes(rest[0] ?? "")
+        ? run("watch-install.ts", rest)
+        : run("watch.ts", rest);
 
     case "init":
       return run("init.ts", rest);

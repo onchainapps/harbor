@@ -11,6 +11,44 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.22.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor watch install | status | uninstall`** — the loop starts itself. `watch` could run a project overnight, but
+  something had to start it; a terminal left open is not a scheduler.
+
+  ```
+  harbor watch install --repo DIR --profile wildw_client --review-pending --max-cost-usd 2
+  ```
+
+  Writes `~/.config/systemd/user/harbor-watch-<slug>.service`, enables it, prints how to watch it. `Restart=on-failure`
+  with a burst limit, so a crashed cycle retries and a giving-up loop stays down with the reason in the ledger.
+
+- **Preflight that refuses** — a loop that dies at 02:00 looks exactly like a loop with nothing to do. Install refuses
+  when:
+
+  | check | why |
+  |---|---|
+  | repo not armed (no gate, or no guardrail for the profile) | an unattended agent with no leash |
+  | working tree dirty | `merge` refuses a dirty tree — every cycle would stop |
+  | trunk not checked out | `merge` merges into the checked-out branch |
+
+  Run against this machine's game repo it refuses for the last two, which is the correct answer rather than a
+  service that starts and immediately stalls:
+
+  ```
+  ✗ working tree is dirty — merge would refuse: ?? _wbaudit.ts
+  ✗ HEAD is 'wt/play' — merge merges into the checked-out branch, so the trunk must be checked out
+  ```
+
+### Verified
+
+Installed, started, observed a cycle in `journalctl`, uninstalled — service active, cycle logged
+(`nothing pending review` → `nothing eligible`), lock released on stop. 94 tests unchanged.
+
 ## [0.20.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`. No skill change.

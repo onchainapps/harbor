@@ -108,8 +108,8 @@ not start `watch`. You can never fix a missing guardrail yourself; that is a pro
 
 ## Commands you should NOT run
 
-`harbor watch` and `harbor merge` belong to the operator — they merge code. If you think one is needed, say so
-and stop; do not run it.
+`harbor watch`, `harbor watch install` and `harbor merge` belong to the operator — they merge code and set up
+unattended runs. If you think one is needed, say so and stop; do not run it.
 
 ## If the gate is slower than ~60s
 

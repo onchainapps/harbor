@@ -12,6 +12,7 @@
 
 - `harbor status [--repo DIR] [--profile X] [--json]`: the one command an unfamiliar agent should run first — version, armed, queue depth, last verdict, skill installed, cost/accepted. Exit 0 ready, 1 not ready.
 - `harbor recipe list | show <name>`: every recipe, and the fully resolved one (following `extends`).
+- `harbor watch install|status|uninstall --repo DIR --profile X [--review-pending] [--max-cost-usd N]`: write and enable a systemd **user** unit so the loop starts itself. Refuses to install when the tree is dirty, the trunk is not checked out, or the repo is not armed.
 - `harbor sync --repo DIR [--trunk main] [--prune]`: fetch, and treat a `night/*` branch that is now an ancestor of `origin/<trunk>` as merged upstream — closes the slice, records it. Run by `watch` every cycle.
 - `harbor review --repo DIR --head BRANCH [--slice FILE] [--profile X] [--json]`: read-only second opinion on a diff. Exit 0 merge, 1 reject/unparseable. Never writes, never merges.
 - `harbor merge --repo DIR [--gate NAME] [--max N] [--dry-run]`: drain `night/*` branches into trunk, gate on the merged result, stop and revert at the first failure. `--policy reviewed` (default) refuses branches a reviewer rejected or nobody reviewed; `--policy gated` merges on the gate alone. Never pushes.
