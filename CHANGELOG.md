@@ -11,6 +11,32 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.22.1] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Changed (documentation only — the code already behaved this way)
+
+- **Invariant 2 now says what the code does.** It read *"The loop never merges. Agents open pull requests. Humans
+  merge."* — which was already false of `watch` (it merges every cycle through `merge`) and contradicted the skill
+  note added in 0.21.0.
+
+  Now: *"Nothing merges without a verdict. `run` never merges. `merge` merges only what passes the gate and — when
+  the recipe enables review — only what a reviewer said `merge` about. A human may still merge by hand; nothing
+  requires one. The loop never merges unreviewed."*
+
+- **README's prohibition table and protocol list** were sharpened to match: an agent must never `git merge` or
+  `git push` to a trunk; `harbor merge` is the only path, and it gates what it merges.
+
+- **The skill** no longer contradicts itself: `watch`/`merge` are the operator's policy on a *target* repo; on
+  `onchainapps/harbor` itself the agent owns the lifecycle end to end.
+
+### Note
+
+This edit to `AGENTS.md` required the deliberate override (`--allow-protected`) and an explicit approval — a
+protected contract file changing because a rule had drifted from the code is exactly the case the override exists
+for.
+
 ## [0.22.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

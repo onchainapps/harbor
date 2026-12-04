@@ -27,7 +27,7 @@ Machine index: [llms.txt](llms.txt). Contract: [AGENTS.md](AGENTS.md). External 
 
 | Constraint | Enforced by |
 |---|---|
-| Never push to `main`/`master`, force-push, merge, publish, or deploy | `AGENTS.md` + your repo's deny hook |
+| Never `git merge` / `git push` to `main` yourself, force-push, publish, or deploy | `AGENTS.md` + your repo's deny hook. Merging goes through `harbor merge`, which gates the merged result |
 | Never edit `AGENTS.md`, `POINTERS.md`, a recipe, or a `protect` path | held-out guard — the gate fails |
 | Never weaken a test to make a gate pass | `protect` (typically `tests/held-out/`) |
 | Never report a slice done without a recorded verdict | evidence file + its `digest` |
@@ -146,7 +146,9 @@ All four, never fewer:
 1. Branch `night/<NN-slug>` with commits as the work progressed — not one dump at the end.
 2. A gate verdict with `status: passed` and a recorded digest.
 3. A PR describing the verdict, diff size, tokens spent, and approaches rejected.
-4. **No merge.** A human merges.
+4. **No merge by the agent.** `harbor merge` is the only path to trunk: it gates the merged result, and with
+   `--policy reviewed` it also requires a reviewer's `VERDICT: merge`. Whether that runs unattended is the operator's
+   call, not the agent's.
 
 A slice that produced no PR is not a failure if it produced a question, a pushed branch, and a `needs-decision`
 label. A guess that costs a morning is worse than a question that costs a word.

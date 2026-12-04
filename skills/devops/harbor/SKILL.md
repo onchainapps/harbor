@@ -108,8 +108,10 @@ not start `watch`. You can never fix a missing guardrail yourself; that is a pro
 
 ## Commands you should NOT run
 
-`harbor watch`, `harbor watch install` and `harbor merge` belong to the operator — they merge code and set up
-unattended runs. If you think one is needed, say so and stop; do not run it.
+`harbor watch` and `harbor merge` are the operator's policy on a **target** repo — they merge code, and when they run
+unattended is someone's decision. On `onchainapps/harbor` itself the agent owns the lifecycle end to end (see
+Ownership above). Never `git merge` or `git push` to a trunk yourself, in either case: `harbor merge` is the only
+path, and it gates what it merges.
 
 ## If the gate is slower than ~60s
 

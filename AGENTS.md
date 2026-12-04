@@ -22,8 +22,10 @@ These are not preferences. A run that violates one is void, even if the code wor
 
 1. **The gate comes before the loop.** No scheduled agent, no parallel worker, until a verifier exists that
    returns a pass/fail a stranger could reproduce. If there is no gate, your first task is to build one.
-2. **The loop never merges.** Agents open pull requests. Humans merge. There is no exception, no "trivial
-   change", no "it's only a dependency bump".
+2. **Nothing merges without a verdict.** `run` never merges. `merge` merges only what passes the gate and — when the
+   recipe enables review — only what a reviewer said `merge` about. A human may still merge by hand; nothing requires
+   one. The loop never merges *unreviewed*: `--policy reviewed` is the default, and `--policy gated` (gate alone) is a
+   deliberate choice someone has to type.
 3. **One slice, one worktree, one branch.** Never work in the shared checkout. Never two agents in one file.
    A worktree isolates files — it does not isolate hardware, so a gate that needs a GPU, a serving port or a model
    container declares that as a **lease** (§5.1). Keeping the worktree rule and the lease rule separate is the whole
