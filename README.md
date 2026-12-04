@@ -83,7 +83,8 @@ and the digest in its name no longer matches.
 |---|---|
 | `base` | ref the guard diffs against (default `main`) |
 | `protect` | path prefixes. **If any changed or untracked file matches, the gate fails before any command runs** |
-| `ports` | ports the gate needs exclusively (dev server, zone socket). If one is already listening the verdict is `blocked`, not a mysterious failure inside a browser timeout |
+| `ports` | sugar for `port:` leases (dev server, zone socket) |
+| `leases` | resources the gate must own exclusively: `port:5173`, `gpu:0-3`, `container:name`. `port:` is verified against the machine; the rest coordinate harbor runs only. Conflict → `blocked`, naming the holder |
 | `sandbox` | `"bwrap"` — run each gate **step** with a read-only root and the worktree writable |
 | `agentSandbox` | `"bwrap"` — same for the **agent**: read-only root, `~/.hermes` + caches bound, worktree writable, network. Everything else in `$HOME` stays read-only |
 | `review` | `true` — read-only adversarial review before any PR. `VERDICT: merge` proceeds; `reject` keeps the branch and opens nothing |

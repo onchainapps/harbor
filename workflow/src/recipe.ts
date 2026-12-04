@@ -50,6 +50,12 @@ export interface Recipe {
    */
   ports?: number[];
   /**
+   * Resources this gate must own exclusively: `port:5173`, `gpu:0-3`, `container:name`. `port:` is verified against
+   * the machine; the rest are lockfiles that coordinate *harbor runs*. All-or-nothing: holding three of four GPUs
+   * is worse than holding none.
+   */
+  leases?: string[];
+  /**
    * Run each step inside bubblewrap: read-only root, the repo bind-mounted writable, private /tmp, pid namespace.
    * Opt-in, because it costs startup time and needs `bwrap` on the machine. `npm`/`bun install` still works
    * (network is not unshared) — the point is that a step cannot write outside its worktree.
@@ -122,6 +128,7 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
       testPaths: raw.testPaths ?? parent.testPaths,
       researchNotes: raw.researchNotes ?? parent.researchNotes,
       ports: raw.ports ?? parent.ports,
+      leases: raw.leases ?? parent.leases,
       // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,
       // not of a family. Inheriting it made every child tie with its parent and fall back to name length.
       primary: raw.primary === true,

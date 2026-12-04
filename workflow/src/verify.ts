@@ -19,7 +19,7 @@ import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
-import { busyPorts } from "./ports.ts";
+import { acquireLeases, leasesFor, releaseLeases } from "./leases.ts";
 
 interface StepResult {
   id: string;
@@ -271,33 +271,36 @@ let failedOn: string | undefined;
 
 if (!args.json) console.error(`gate: ${recipe.name}  repo: ${repo}\n`);
 
-// Exclusive ports are checked before the guard and before any step: if another cycle holds the dev server or the
-// zone socket, every command below would fail for a reason that looks like a code bug.
-if (recipe.ports?.length) {
-  const busy = await busyPorts(recipe.ports);
+// Exclusive resources are taken before the guard and before any step: if another run holds the cards or the port,
+// every command below would fail for a reason that looks like a code bug.
+const leaseResources = leasesFor(recipe);
+let leased: Awaited<ReturnType<typeof acquireLeases>>["handles"] = [];
+if (leaseResources.length) {
+  const grabbed = await acquireLeases(leaseResources, { dir: join(REPO_ROOT, ".harbor/leases"), slice: recipe.name });
+  leased = grabbed.handles;
   const result: StepResult = {
-    id: "ports",
-    cmd: `listen check on ${recipe.ports.join(", ")}`,
-    exit: busy.length ? 1 : 0,
+    id: "leases",
+    cmd: `acquire ${leaseResources.join(", ")}`,
+    exit: grabbed.conflicts.length ? 1 : 0,
     ms: 0,
-    status: busy.length ? "blocked" : "passed",
-    tail: busy.length
+    status: grabbed.conflicts.length ? "blocked" : "passed",
+    tail: grabbed.conflicts.length
       ? [
-          `port(s) already in use: ${busy.join(", ")}`,
-          "Another cycle is probably running. Gates that bind fixed ports need exclusive use — stagger the intervals.",
+          ...grabbed.conflicts.map((c) => c.reason),
+          "Another run holds this resource. Gates that need hardware need it exclusively — stagger, or raise the lease timeout.",
         ]
-      : [`${recipe.ports.join(", ")} free`],
+      : [`${leaseResources.join(", ")} acquired`],
   };
   results.push(result);
-  if (busy.length) {
+  if (grabbed.conflicts.length) {
     failedOn = result.id;
     if (!args.json) {
-      console.error(`→ ports  [${recipe.ports.join(", ")}]`);
+      console.error(`→ leases  [${leaseResources.join(", ")}]`);
       for (const l of result.tail) console.error(`   | ${l}`);
-      console.error(`✗ ports blocked\n`);
+      console.error("✗ leases blocked\n");
     }
   } else if (!args.json) {
-    console.error(`✓ ports  ${recipe.ports.join(", ")} free\n`);
+    console.error(`✓ leases  ${leaseResources.join(", ")}\n`);
   }
 }
 
@@ -386,4 +389,6 @@ if (args.json) {
   console.log(`evidence: ${evidencePath}`);
 }
 
+// Always release: a lease that outlives its run blocks every later run until someone deletes it by hand.
+process.on("exit", () => releaseLeases(leased));
 process.exit(verdict.verdict === "pass" ? 0 : 1);

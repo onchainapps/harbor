@@ -25,6 +25,9 @@ These are not preferences. A run that violates one is void, even if the code wor
 2. **The loop never merges.** Agents open pull requests. Humans merge. There is no exception, no "trivial
    change", no "it's only a dependency bump".
 3. **One slice, one worktree, one branch.** Never work in the shared checkout. Never two agents in one file.
+   A worktree isolates files — it does not isolate hardware, so a gate that needs a GPU, a serving port or a model
+   container declares that as a **lease** (§5.1). Keeping the worktree rule and the lease rule separate is the whole
+   point: the worktree was never what stopped two runs fighting over four cards.
 4. **Small slices only.** If the predicted diff exceeds ~400 lines or touches more than ~5 files, split it.
    Oversized slices are the single most reliable predictor of an unreviewable PR.
 5. **The gate is evidence, not a claim.** "Tests pass" without a record of the command and its output is not a
@@ -80,6 +83,28 @@ intake → confirm slice is eligible → worktree on branch night/<NN-slug>
 
 **A run that produces no PR is not a failed run.** A question, a partial branch, and a `needs-decision` label
 is a good night's work. A guess that costs a morning is not.
+
+### 5.1 Resource leases (gates that need hardware)
+
+A recipe may declare what its steps must own exclusively:
+
+```json
+"leases": ["gpu:0-3", "port:8011", "container:dfly2-b6-shexpfix.rad"]
+```
+
+`ports` is sugar for `port:` leases and keeps working. Leases are taken **before the guard and before any step**, and
+released when the gate exits — including on failure, because a lease that outlives its run blocks every later run
+until someone deletes it by hand.
+
+Two kinds of check, and the difference is honest:
+
+| lease | checked against | a lockfile cannot see |
+|---|---|---|
+| `port:N` | **the machine** — something outside harbor may be listening | — |
+| `gpu:`, `container:`, anything else | `harbor` runs only (`.harbor/leases/*.lock`) | a process harbor did not start |
+
+Ask for all of them or none: holding three of four GPUs is a worse state than holding none, because the run looks
+like it started. On a conflict the verdict is `blocked` and names the holder — not a slow agent, not a mystery.
 
 ## 6. What you must never do
 

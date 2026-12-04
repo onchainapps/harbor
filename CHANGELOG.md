@@ -11,6 +11,45 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.20.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Added
+
+- **`leases` — exclusive access to what a worktree cannot isolate.** A worktree isolates files; it does not isolate
+  four GPUs, a serving port, or a 160 GB model container. Taken from PR #3's diagnosis, implemented rather than
+  documented:
+
+  ```json
+  "leases": ["gpu:0-3", "port:8011", "container:dfly2-b6-shexpfix.rad"]
+  ```
+
+  - taken **before the guard and before any step**, released on exit including failures
+  - all-or-nothing: holding three of four GPUs is worse than holding none, because the run looks like it started
+  - conflict → verdict `blocked`, naming the holder: *"gpu:0-3 held by '01-x' (pid 4242)"*
+  - `ports` is now sugar for `port:` leases; existing recipes keep working
+
+  **The honesty clause:** `port:` is verified against the machine (something outside harbor may be listening).
+  `gpu:`, `container:` and anything else is a lockfile that coordinates **harbor runs only** — it cannot see a process
+  harbor did not start. Both are in the doc and the code comments, because a lease that claimed more would be the same
+  lie as a gate that never ran.
+
+- Invariant 3 keeps the worktree rule and gains one sentence: file isolation is not resource isolation. The two rules
+  are separate because the worktree was never what stopped two runs fighting over four cards.
+
+### Why not the PR as written
+
+PR #3 rewrote invariant 3 to *"a worktree is required only when another live slice touches an overlapping file"* —
+unenforceable (nothing tracks what a live slice touches) and it re-opens the shared-checkout class of bug this repo
+already paid for. It also documented gate behaviour that did not exist: `grep leases workflow/src` returned nothing.
+The idea was right; the implementation is what landed.
+
+### Verified
+
+94 tests (8 new): parse, port-vs-kind checking, stale-lock reclaim, all-or-nothing release, and a real second-run
+conflict. Functional: gate A holding `gpu:0-3` → gate B `blocked`; after A exits, B passes.
+
 ## [0.19.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
