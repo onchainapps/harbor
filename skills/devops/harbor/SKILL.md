@@ -62,6 +62,13 @@ Read the exit code, not the prose. `--pr` output is what belongs in a PR descrip
 | `timeout` | the step was killed | the environment is slow or hung — say so, do not retry blindly |
 | `tool-error` | exit 127 / command not found | a dependency is missing — **not** a failing test |
 
+## Ownership (Bakon, 2026-12-03)
+
+The agent owns the PR lifecycle on `onchainapps/harbor` end to end: open, review, merge or close. Do not file a PR
+and then ask Bakon to merge it, and do not leave one open pending "his call" — decide, with the reason in the
+thread. Closing a PR because main already implements the idea (e.g. #3, superseded by v0.20.0
+`workflow/src/leases.ts`) is the normal outcome, not an escalation.
+
 ## Slices
 
 Work comes from `<repo>/tasks/*.md`. `harbor slices --repo <path> --json` lists them; `harbor intake --repo <path>`
