@@ -24,7 +24,11 @@ These are not preferences. A run that violates one is void, even if the code wor
    returns a pass/fail a stranger could reproduce. If there is no gate, your first task is to build one.
 2. **The loop never merges.** Agents open pull requests. Humans merge. There is no exception, no "trivial
    change", no "it's only a dependency bump".
-3. **One slice, one worktree, one branch.** Never work in the shared checkout. Never two agents in one file.
+3. **One slice, one branch, and one worktree per collision — not per slice.** Never work in the shared
+   checkout and never two agents in one file. A separate worktree is required only when another live slice
+   touches an overlapping file; two slices on disjoint files may share a checkout. What must always be
+   exclusive is the *contested resource*, declared per recipe as a lease (§5.1) — on a GPU repo the cards,
+   the port and the model container are what collide, and a worktree does not isolate them.
 4. **Small slices only.** If the predicted diff exceeds ~400 lines or touches more than ~5 files, split it.
    Oversized slices are the single most reliable predictor of an unreviewable PR.
 5. **The gate is evidence, not a claim.** "Tests pass" without a record of the command and its output is not a
@@ -80,6 +84,24 @@ intake → confirm slice is eligible → worktree on branch night/<NN-slug>
 
 **A run that produces no PR is not a failed run.** A question, a partial branch, and a `needs-decision` label
 is a good night's work. A guess that costs a morning is not.
+
+### 5.1 Resource leases (for repos whose gate needs hardware)
+
+A recipe may declare what its steps must own exclusively:
+
+```json
+"leases": ["gpu:0-3", "port:8011", "container:dfly2-b6-shexpfix.rad"]
+```
+
+The gate takes those leases before the first step and releases them on exit; if one is held, it exits with a
+`tool-error` verdict naming the holder rather than queueing silently. A lease is a lockfile in `.harbor/leases/`
+keyed by the resource string, holding the pid and the slice name.
+
+Why: a worktree isolates files, not hardware. Two agents with separate checkouts still collide on the four cards,
+the serving port and the 160 GB container — and that collision looks like a slow agent, not like contention.
+Declaring the lease makes the wait explicit and the failure honest.
+
+Keep the worktree rule for what it is good at: two slices editing the same file.
 
 ## 6. What you must never do
 
