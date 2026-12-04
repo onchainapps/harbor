@@ -66,6 +66,15 @@ export interface Recipe {
    * asks whether a maintainer would merge it. Rejection keeps the branch and opens nothing.
    */
   review?: boolean;
+  /**
+   * Two-author slices: one agent writes the tests (peer-reviewed, proven red), a second implements until they pass.
+   * Requires `protect` to cover `testPaths`, or the implementer could edit the tests it is graded by.
+   */
+  testsFirst?: boolean;
+  /** Command that runs the tests, used for the red check and as the slice's own gate step. */
+  testCmd?: string;
+  /** Where a test author may write. Defaults to `tests/`. */
+  testPaths?: string[];
   /** How many summariser agents may run over this slice's `## Research` sources in parallel. 0 = off. */
   researchNotes?: number;
   steps: Step[];
@@ -108,6 +117,9 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
       sandbox: raw.sandbox ?? parent.sandbox,
       agentSandbox: raw.agentSandbox ?? parent.agentSandbox,
       review: raw.review ?? parent.review,
+      testsFirst: raw.testsFirst ?? parent.testsFirst,
+      testCmd: raw.testCmd ?? parent.testCmd,
+      testPaths: raw.testPaths ?? parent.testPaths,
       researchNotes: raw.researchNotes ?? parent.researchNotes,
       ports: raw.ports ?? parent.ports,
       // `primary` is NOT inherited: it means "this recipe is the default gate", which is a property of one file,

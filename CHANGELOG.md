@@ -11,6 +11,43 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.19.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **Two-author slices — `testsFirst` in a recipe.** One agent writing the test and the implementation has the same
+  blind spots twice. Now, opt-in:
+
+  ```
+  A: writes the tests from Task + Acceptance + Files + research notes — never B's plan or code
+  D: reviews A's tests WITH the red-run output (every bullet covered? assertions real? red for the right reason?)
+  B: implements until they pass, and cannot edit them
+  ```
+
+  - **A must be red.** The tests run before any implementation exists; a green run means they do not test the
+    change, and the slice stops.
+  - **A's scope is enforced**, not requested: anything changed outside `testPaths` aborts before B starts.
+  - **B is graded from A's commit.** `protect` then means "the implementer did not touch it" — diffing from trunk
+    would have blocked the tests A legitimately added.
+  - Verified the adversarial case: an implementer that appended a vacuous `expect(1).toBe(1)` to A's test was
+    stopped by `guard:protected` → `protected path modified: tests/add.test.ts`.
+
+  Requires `testCmd` and `protect` covering `testPaths`; `run` refuses without both rather than guessing.
+
+### Why the middle ground
+
+Blind-A writes tests that miss the point. Fully-informed-A writes tests for B's plan and loses independence. So A
+gets the task and the boundary, never the implementation — and A's output is peer-reviewed with the red run as
+evidence, which is the part that catches tests that would pass on an empty implementation.
+
+### Verified
+
+86 tests (11 new for the pure helpers: red detection, scope including the `tests-old/` false-prefix case, and the
+prompt contracts). End to end with stub agents: A → red exit 1 → review merge → B → gate pass, and the cheating
+variant blocked.
+
 ## [0.18.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`. No skill change.

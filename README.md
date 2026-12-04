@@ -88,6 +88,9 @@ and the digest in its name no longer matches.
 | `agentSandbox` | `"bwrap"` — same for the **agent**: read-only root, `~/.hermes` + caches bound, worktree writable, network. Everything else in `$HOME` stays read-only |
 | `review` | `true` — read-only adversarial review before any PR. `VERDICT: merge` proceeds; `reject` keeps the branch and opens nothing |
 | `researchNotes` | summariser agents over the slice's `## Research` sources, in parallel (0 = off) |
+| `testsFirst` | two-author slice: an author writes the tests (peer-reviewed, proven red), a second agent implements until they pass |
+| `testCmd` | command that runs the tests — used for the red check. Required with `testsFirst` |
+| `testPaths` | where a test author may write (default `tests/`). `protect` must cover these |
 | `steps[].required` | default `true`; `false` = advisory |
 | `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
 

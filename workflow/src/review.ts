@@ -74,6 +74,8 @@ export async function runReview(opts: {
   agentCmd?: string;
   profile?: string;
   json?: boolean;
+  /** Replace the default rubric+diff prompt. Used by the tests-first peer review, which judges tests. */
+  customPrompt?: string;
 }): Promise<Review> {
   const started = Date.now();
 
@@ -94,7 +96,7 @@ export async function runReview(opts: {
   const truncated = diff.out.length > DIFF_LIMIT;
   const body = truncated ? `${diff.out.slice(0, DIFF_LIMIT)}\n\n[… diff truncated at ${DIFF_LIMIT} chars]` : diff.out;
 
-  const prompt = [
+  const prompt = opts.customPrompt ?? [
     RUBRIC,
     "",
     "## Task the change was meant to do",

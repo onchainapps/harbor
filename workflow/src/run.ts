@@ -25,6 +25,7 @@ import { loadRecipe, pickGate } from "./recipe.ts";
 import { fetchResearch, summariseSources } from "./research.ts";
 import { runKey } from "./paths.ts";
 import { runReview } from "./review.ts";
+import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -208,6 +209,10 @@ async function main(): Promise<number> {
   let agentSandbox: "none" | "bwrap" = "none";
   let wantReview = false;
   let recipeResearchNotes = 0;
+  let testsFirst = false;
+  let testCmd = "";
+  let testPaths: string[] = ["tests/"];
+  let recipeProtect: string[] = [];
   if (o.recipe) {
     // Use the shared loader, not raw JSON: a recipe that `extends` another must inherit its bootstrap, skills and
     // sandbox settings, and reading the file directly silently dropped all three.
@@ -218,6 +223,10 @@ async function main(): Promise<number> {
       agentSandbox = r.agentSandbox ?? "none";
       wantReview = r.review === true;
       recipeResearchNotes = r.researchNotes ?? 0;
+      testsFirst = r.testsFirst === true;
+      testCmd = r.testCmd ?? "";
+      testPaths = r.testPaths ?? ["tests/"];
+      recipeProtect = r.protect ?? [];
     } catch (err) {
       logWarn(`! ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -364,6 +373,86 @@ async function main(): Promise<number> {
       log(`→ research notes: ${notes.filter((n) => n.ok).length}/${notes.length} summarised`);
     }
   }
+  // Two-author slices: A writes the tests (peer-reviewed, proven red), B implements. A test author who sees only
+  // the Acceptance section writes tests that miss the point; one who sees B's plan loses independence. A gets the
+  // task, the file boundary and the research — never the implementation.
+  let phaseAPrompt = "";
+  let implBase = "";
+  if (testsFirst && !o.dryRun) {
+    if (!testCmd) {
+      logWarn("! testsFirst needs `testCmd` in the recipe — refusing to guess the test command");
+      return 1;
+    }
+    const covered = testPaths.every((tp) => (recipeProtect ?? []).some((p) => tp.startsWith(p) || p === tp));
+    if (!covered) {
+      logWarn(`! testsFirst needs \`protect\` to cover ${testPaths.join(", ")} — otherwise the implementer can edit the tests it is graded by`);
+      return 1;
+    }
+
+    const notesText = existsSync(join(wt, "research", "NOTES.md"))
+      ? await Bun.file(join(wt, "research", "NOTES.md")).text()
+      : "";
+    phaseAPrompt = authorPrompt({ sliceText, researchNotes: notesText, testPaths, testCmd });
+    log("→ phase A: tests author (sees the task, not the implementation)");
+    const a = await shCaptured(wt, ["bash", "-lc", o.agent || `hermes -z ${JSON.stringify(phaseAPrompt)} --in ${wt}${o.profile ? ` -p ${o.profile}` : ""}`], {
+      HARBOR_PHASE: "tests",
+      HARBOR_TEST_PATHS: testPaths.join(","),
+    });
+    if (a.code !== 0) logWarn("! tests author exited non-zero — checking what it left behind");
+
+    const changed = (await out(wt, ["git", "diff", "--name-only", `${baseSha}..HEAD`])).text
+      .split("\n")
+      .filter(Boolean);
+    const untracked = (await out(wt, ["git", "ls-files", "--others", "--exclude-standard"])).text
+      .split("\n")
+      .filter(Boolean);
+    const outside = outsideTestPaths([...changed, ...untracked], testPaths);
+    if (outside.length) {
+      logWarn(`! tests author touched files outside ${testPaths.join(", ")}: ${outside.join(", ")}`);
+      return 1;
+    }
+    if (changed.length === 0 && untracked.length === 0) {
+      logWarn("! tests author wrote nothing");
+      return 1;
+    }
+    if (untracked.length) {
+      await sh(wt, ["git", "add", "-A"]);
+      await sh(wt, ["git", "commit", "-m", `tests: acceptance for ${slug} (authored before implementation)`]);
+    }
+
+    // The red run: a test that is green before the change is not a test of the change.
+    const redRun = Bun.spawn(["bash", "-c", testCmd], { cwd: wt, stdout: "pipe", stderr: "pipe" });
+    const redOut = await new Response(redRun.stdout).text();
+    const redErr = await new Response(redRun.stderr).text();
+    const redExit = await redRun.exited;
+    const red = { exit: redExit, tail: `${redOut}\n${redErr}`.split("\n").filter(Boolean).slice(-12) };
+    if (!isRed(red)) {
+      logWarn(`! the tests are GREEN before any implementation (exit ${redExit}) — they do not test this change`);
+      return 1;
+    }
+    log(`→ phase A: red run exits ${redExit} (as it should)`);
+
+    // Peer review of the tests, with the red run as evidence.
+    const testDiff = (await out(wt, ["git", "diff", `${baseSha}..HEAD`])).text;
+    const tr = await runReview({
+      repo: o.repo,
+      base: baseSha,
+      head: branch,
+      customPrompt: testReviewPrompt({ diff: testDiff.slice(0, 40_000), red, sliceText, testCmd }),
+      agentCmd: o.agent || undefined,
+      profile: o.profile || undefined,
+    });
+    log(`→ phase A review: ${tr.verdict} · ${tr.ms}ms`);
+    for (const x of tr.reasons.slice(0, 3)) log(`   · ${x}`);
+    if (tr.verdict !== "merge") {
+      logWarn("! the tests were rejected — stopping before any implementation exists");
+      return 1;
+    }
+    // From here the implementer is graded against A's tests, not against trunk: `protect` then means "B did not
+    // touch it" instead of "nothing changed since main" — otherwise the guard blocks the tests A legitimately added.
+    implBase = (await out(wt, ["git", "rev-parse", "HEAD"])).text;
+  }
+
   // The worktree path goes in the prompt, in capitals, because a profile with project history will happily walk
   // back to the checkout it remembers. That is exactly how one run committed three times in `client/`.
   const header = `## WORK IN THIS DIRECTORY AND NOWHERE ELSE
@@ -374,7 +463,10 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
 \`wild_west/client\` or any other checkout — those are other people's trees. Commit only inside this worktree.
 
 `;
-  const prompt = `${await Bun.file(PROMPT_PATH).text()}\n\n${header}${sliceText}`;
+  const basePrompt = await Bun.file(PROMPT_PATH).text();
+  const prompt = testsFirst
+    ? `${basePrompt}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
+    : `${basePrompt}\n\n${header}${sliceText}`;
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
@@ -496,7 +588,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       .split("\n")
       .map((l) => l.replace(/^\s*[-*]\s*/, "").replace(/`/g, "").trim())
       .filter((l) => l && !l.startsWith(">"));
-    if (gateLines.length && o.recipe) {
+    if ((gateLines.length || implBase) && o.recipe) {
       const rp = o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`);
       if (existsSync(rp)) {
         const base = (await Bun.file(rp).json()) as { steps: { id: string; cmd: string }[] } & Record<string, unknown>;
@@ -505,12 +597,19 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
           const cmd = rest.length ? rest.join(":").trim() : line;
           return { id: (rest.length ? maybeId : `slice-${i + 1}`).replace(/[^\w.-]/g, "-"), cmd, timeoutSec: 600 };
         });
-        const merged = { ...base, name: `${base.name}-slice`, steps: [...base.steps, ...extra] };
+        const merged = {
+          ...base,
+          name: `${base.name}-slice`,
+          // The guard must diff the implementer's work, not the whole branch including A's tests.
+          ...(implBase ? { base: implBase } : {}),
+          steps: [...base.steps, ...extra],
+        };
         const tmp = join(ROOT, ".harbor", `gate-${runKey(o.repo, slug)}.json`);
         await mkdir(join(ROOT, ".harbor"), { recursive: true });
         await Bun.write(tmp, JSON.stringify(merged, null, 2));
         recipeForGate = tmp;
-        log(`→ gate: +${extra.length} slice step(s) from ## Gate`);
+        if (extra.length) log(`→ gate: +${extra.length} slice step(s) from ## Gate`);
+        if (implBase) log("→ gate: guard is measured from the tests commit (implementer's base)");
       }
     }
   }
