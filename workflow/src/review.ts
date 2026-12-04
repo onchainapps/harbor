@@ -24,7 +24,7 @@ import { join, resolve } from "node:path";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
-export const REVIEWS = process.env.HARBOR_REVIEWS ?? join(ROOT, ".harbor/reviews");
+export const reviewsDir = (): string => process.env.HARBOR_REVIEWS ?? join(ROOT, ".harbor/reviews");
 /** Big diffs get cut: a reviewer that cannot see the whole thing must say so, not pretend. */
 const DIFF_LIMIT = 60_000;
 
@@ -119,7 +119,7 @@ export async function runReview(opts: {
     cwd: opts.repo,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, HARBOR_REVIEW_PROMPT: promptPath },
+    env: { ...process.env, HARBOR_REVIEW_PROMPT: promptPath, HARBOR_REVIEW_HEAD: opts.head },
   });
   const stdout = await new Response(proc.stdout).text();
   const stderr = await new Response(proc.stderr).text();
@@ -146,8 +146,8 @@ export async function runReview(opts: {
       .slice(-3)
       .join(" ") || "(no answer)";
 
-  await mkdir(REVIEWS, { recursive: true });
-  const saved = join(REVIEWS, `${new Date().toISOString().replace(/[:.]/g, "-")}-${key}.json`);
+  await mkdir(reviewsDir(), { recursive: true });
+  const saved = join(reviewsDir(), `${new Date().toISOString().replace(/[:.]/g, "-")}-${key}.json`);
   const record: Review = {
     verdict,
     reasons: reasons.length ? reasons : [fallback],
@@ -179,6 +179,58 @@ export async function latestReviews(dir: string): Promise<Map<string, Review>> {
     }
   }
   return out;
+}
+
+/** Branches ahead of trunk that the loop produced. */
+export async function pendingBranches(repo: string, trunk = "HEAD", pattern = "night/*"): Promise<string[]> {
+  const p = Bun.spawn(["git", "-C", repo, "branch", "--no-merged", trunk, "--list", pattern, "--format=%(refname:short)"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const out = await new Response(p.stdout).text();
+  await p.exited;
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Review whatever the previous cycles produced but nobody reviewed, newest policy included.
+ *
+ * This is the piece that makes `watch --policy reviewed` self-sustaining: without it the loop parks its own output
+ * and waits for an operator to type `harbor review`, which is the stall it was supposed to remove.
+ */
+export async function reviewPending(opts: {
+  repo: string;
+  trunk?: string;
+  profile?: string;
+  agentCmd?: string;
+  max?: number;
+  sliceDir?: string;
+}): Promise<{ branch: string; review?: Review; skipped?: string }[]> {
+  const branches = await pendingBranches(opts.repo, opts.trunk ?? "HEAD");
+  const already = await latestReviews(reviewsDir());
+  const todo = branches.filter((b) => !already.has(b)).slice(0, opts.max ?? 3);
+
+  const results: { branch: string; review?: Review; skipped?: string }[] = [];
+  for (const branch of todo) {
+    const slug = branch.replace(/^night\//, "");
+    const sliceFile = join(opts.sliceDir ?? opts.repo, "tasks", `${slug}.md`);
+    const sliceText = existsSync(sliceFile) ? await Bun.file(sliceFile).text() : undefined;
+    results.push({
+      branch,
+      review: await runReview({
+        repo: opts.repo,
+        base: opts.trunk ?? "HEAD",
+        head: branch,
+        sliceText,
+        profile: opts.profile,
+        agentCmd: opts.agentCmd,
+      }),
+    });
+  }
+  return results;
 }
 
 /* ------------------------------------------------------------------- CLI */

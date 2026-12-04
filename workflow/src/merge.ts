@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { append } from "./ledger.ts";
 import { pickGate } from "./recipe.ts";
-import { REVIEWS, latestReviews } from "./review.ts";
+import { latestReviews, reviewsDir } from "./review.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -121,7 +121,7 @@ async function main(): Promise<number> {
     console.error(`merge: unknown --policy '${policy}' (reviewed | gated)`);
     return 2;
   }
-  const reviews = await latestReviews(REVIEWS);
+  const reviews = await latestReviews(reviewsDir());
 
   const unmerged = (await git(repo, ["branch", "--no-merged", trunk, "--list", pattern, "--format=%(refname:short)"]))
     .out.split("\n")

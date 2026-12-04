@@ -11,6 +11,42 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.17.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Added
+
+- **`watch --review-pending [--max-reviews N]`** — the cycle reviews the backlog before it drains. Without it,
+  `--policy reviewed` parked the loop's own output and waited for an operator to type `harbor review`, which is the
+  exact stall it was meant to remove.
+
+  Cycle order is now: **review pending → drain → pick → run → gate → review → merge.**
+
+  ```
+  cycle 1 · review night/bad: reject (72ms)
+  cycle 1 · review night/ok: merge (68ms)
+  parked 1 branch(es) — not merged, not failed:
+    · night/bad: review said reject: scope creep
+  merged 1 branch(es) into main.
+  ```
+
+  Bounded to 3 reviews per cycle by default so a backlog cannot turn one cycle into an hour of model calls.
+
+- `reviewPending()` and `pendingBranches()` are exported: reviewing the queue is a function, not a side effect of
+  watching.
+
+### Changed
+
+- The review store path is read per call (`reviewsDir()`), so `HARBOR_REVIEWS` can point several machines or tests at
+  different stores without a reload.
+- A reviewer subprocess now receives `HARBOR_REVIEW_HEAD`, so anything driving it can tell branches apart.
+
+### Verified
+
+72 tests (2 new): an already-judged branch is not reviewed twice; `pendingBranches` finds `night/*` ahead of trunk.
+Functional: two pending branches, stub reviewer rejecting one → merge parks it and lands the other.
+
 ## [0.16.0] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`. No skill change.

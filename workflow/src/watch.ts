@@ -13,7 +13,7 @@
  * Usage:
  *   bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900]
  *                             [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]
- *                             [--max-cost-usd N] [--policy reviewed|gated]
+ *                             [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N]
  *
  * Exit: 0 ran to completion · 1 stopped on failures · 2 usage
  */
@@ -21,6 +21,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pickGate } from "./recipe.ts";
+import { reviewPending } from "./review.ts";
 import { readLedger, summarise } from "./ledger.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -70,7 +71,7 @@ async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N]",
     );
     return 2;
   }
@@ -87,6 +88,10 @@ async function main(): Promise<number> {
   // Merge policy is the operator's decision and it is explicit: `reviewed` refuses branches a reviewer rejected
   // (or nobody reviewed), `gated` merges on the gate alone.
   const policy = (arg(argv, "--policy") ?? "reviewed") as string;
+  // Review what previous cycles produced. Without this, `--policy reviewed` parks the loop's own output and waits
+  // for an operator to type `harbor review` — the stall the policy was meant to remove.
+  const reviewPendingFlag = argv.includes("--review-pending");
+  const maxReviews = Number(arg(argv, "--max-reviews") ?? "3");
   if (!recipe) {
     console.error(`watch: no gate for ${repo} — run 'harbor init --repo ${repo}' first`);
     return 1;
@@ -170,6 +175,15 @@ async function main(): Promise<number> {
       return 0;
     }
     cycles++;
+
+    // 2a0. Review the backlog first, so the drain has verdicts to act on.
+    if (reviewPendingFlag && !dry) {
+      const batch = await reviewPending({ repo, profile, agentCmd: agentOverride || undefined, max: maxReviews });
+      for (const b of batch) {
+        if (b.review) logLine(`cycle ${cycles} · review ${b.branch}: ${b.review.verdict} (${b.review.ms}ms)`);
+      }
+      if (!batch.length) logLine(`cycle ${cycles} · nothing pending review`);
+    }
 
     // 2a. Drain first. A previous cycle may have left a branch unmerged; leaving it there while starting new
     //     work is how branches pile up faster than a human can look at them.

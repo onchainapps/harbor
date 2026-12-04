@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runReview } from "./review.ts";
+import { pendingBranches, reviewPending, runReview } from "./review.ts";
 
 let dir = "";
 let repo = "";
@@ -73,8 +73,35 @@ describe("adversarial review", () => {
   });
 
   test("evidence is written for every verdict", async () => {
-    const r = await review(`echo "VERDICT: merge"`);
+    const r = await review("echo 'VERDICT: merge'");
     expect(r.savedTo).toBeDefined();
     expect(await Bun.file(r.savedTo!).exists()).toBe(true);
+  });
+});
+
+describe("reviewing the backlog", () => {
+  test("reviews only unreviewed branches, and skips the ones already judged", async () => {
+    const store = await mkdtemp(join(tmpdir(), "harbor-review-store-"));
+    const prev = process.env.HARBOR_REVIEWS;
+    process.env.HARBOR_REVIEWS = store;
+    try {
+      // One branch already has a verdict.
+      await Bun.write(
+        join(store, "2026-01-01T00-00-00-000Z-night-01-x.json"),
+        JSON.stringify({ verdict: "merge", reasons: ["prior"], head: "night/01-x", base: "main", diffBytes: 1, truncated: false, agent: "stub", ms: 1 }),
+      );
+
+      const batch = await reviewPending({ repo, trunk: "main", agentCmd: `echo "VERDICT: merge"`, max: 5 });
+      expect(batch).toEqual([]); // nothing left to review
+    } finally {
+      if (prev === undefined) delete process.env.HARBOR_REVIEWS;
+      else process.env.HARBOR_REVIEWS = prev;
+      await rm(store, { recursive: true, force: true });
+    }
+  });
+
+  test("pendingBranches finds night/* ahead of trunk", async () => {
+    const pending = await pendingBranches(repo, "main");
+    expect(pending).toContain("night/01-x");
   });
 });
