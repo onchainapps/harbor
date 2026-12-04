@@ -18,12 +18,13 @@
  * Exit: 0 merge · 1 reject or unparseable · 2 usage
  */
 
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
-const REVIEWS = join(ROOT, ".harbor/reviews");
+export const REVIEWS = process.env.HARBOR_REVIEWS ?? join(ROOT, ".harbor/reviews");
 /** Big diffs get cut: a reviewer that cannot see the whole thing must say so, not pretend. */
 const DIFF_LIMIT = 60_000;
 
@@ -160,6 +161,24 @@ export async function runReview(opts: {
   };
   await Bun.write(saved, JSON.stringify(record, null, 2));
   return record;
+}
+
+/** Latest review verdict per branch head, newest file wins. */
+export async function latestReviews(dir: string): Promise<Map<string, Review>> {
+  const out = new Map<string, Review>();
+  if (!existsSync(dir)) return out;
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".json"))
+    .sort(); // ISO-prefixed names sort chronologically
+  for (const f of files) {
+    try {
+      const r = (await Bun.file(join(dir, f)).json()) as Review;
+      if (r.head) out.set(r.head, r);
+    } catch {
+      /* an unreadable record must not hide the readable ones */
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------- CLI */

@@ -11,6 +11,43 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.16.0] — 2026-12-03
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Changed
+
+- **`merge` now consults the reviewer, not just the gate.** `--policy reviewed` (the default) refuses to merge a
+  branch a reviewer rejected, and refuses one nobody reviewed. `--policy gated` restores the old behaviour: gate
+  only.
+
+  The hole this closes: `review: true` made `run` refuse to open a PR on a rejection, but the branch still sat on
+  `night/*`, and `merge` — which `watch` calls every cycle — would have merged it on a green gate. The review would
+  have been decorative.
+
+- **Parked is not failed.** A branch that policy holds back is reported, not treated as an error, and `merge` exits
+  0 — so the loop keeps producing instead of stalling on a queue of unreviewed branches:
+
+  ```
+  parked 1 branch(es) — not merged, not failed:
+    · night/bad: review said reject: scope creep: touches unrelated files
+    policy is 'reviewed'. Nothing was pushed, nothing was lost.
+  ```
+
+- `--policy` is accepted by `watch` and passed to both its drain and its post-run merge.
+- `HARBOR_REVIEWS` overrides where review records live (tests no longer touch the operator's records).
+
+### Clarification worth writing down
+
+`run` never merges — but **`watch` does**, every cycle, through `merge`. "The loop never merges" was always too
+strong: the accurate statement is *the loop never merges without a gate and, when enabled, a reviewer*. With a
+human unavailable, `watch` is the mechanism that keeps going; the human is still the one who decides the policy.
+
+### Verified
+
+70 tests (3 new, running the real `merge.ts`): unreviewed branches park; reviewed-merge goes in while
+reviewed-reject stays out; `--policy gated` merges on the gate alone.
+
 ## [0.15.1] — 2026-12-03
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>` — the skill is the change.

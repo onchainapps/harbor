@@ -13,7 +13,7 @@
  * Usage:
  *   bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900]
  *                             [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3]
- *                             [--max-cost-usd N]
+ *                             [--max-cost-usd N] [--policy reviewed|gated]
  *
  * Exit: 0 ran to completion · 1 stopped on failures · 2 usage
  */
@@ -70,7 +70,7 @@ async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated]",
     );
     return 2;
   }
@@ -84,6 +84,9 @@ async function main(): Promise<number> {
   // No --recipe? Use the repo's primary gate. A watch loop with no gate is a merge button on a timer.
   const recipe = arg(argv, "--recipe") ?? (await pickGate(repo)) ?? "";
   const agentOverride = arg(argv, "--agent") ?? "";
+  // Merge policy is the operator's decision and it is explicit: `reviewed` refuses branches a reviewer rejected
+  // (or nobody reviewed), `gated` merges on the gate alone.
+  const policy = (arg(argv, "--policy") ?? "reviewed") as string;
   if (!recipe) {
     console.error(`watch: no gate for ${repo} — run 'harbor init --repo ${repo}' first`);
     return 1;
@@ -171,7 +174,7 @@ async function main(): Promise<number> {
     // 2a. Drain first. A previous cycle may have left a branch unmerged; leaving it there while starting new
     //     work is how branches pile up faster than a human can look at them.
     if (!noMerge && !dry) {
-      const drainArgs = ["bun", join(HERE, "merge.ts"), "--repo", repo];
+      const drainArgs = ["bun", join(HERE, "merge.ts"), "--repo", repo, "--policy", policy];
       if (recipe) drainArgs.push("--gate", recipe);
       const drainCode = await sh(drainArgs);
       if (drainCode !== 0) {
@@ -214,7 +217,7 @@ async function main(): Promise<number> {
       failures = 0;
       // 4. Merge. `merge` re-gates the merged result, so this is not "trust the branch".
       if (!noMerge && !dry) {
-        const mergeArgs = ["bun", join(HERE, "merge.ts"), "--repo", repo];
+        const mergeArgs = ["bun", join(HERE, "merge.ts"), "--repo", repo, "--policy", policy];
         if (recipe) mergeArgs.push("--gate", recipe);
         const mergeCode = await sh(mergeArgs);
         logLine(`cycle ${cycles} · merge ${mergeCode === 0 ? "ok" : `stopped (exit ${mergeCode})`}`);

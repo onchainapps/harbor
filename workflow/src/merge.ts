@@ -19,6 +19,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { append } from "./ledger.ts";
 import { pickGate } from "./recipe.ts";
+import { REVIEWS, latestReviews } from "./review.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -112,6 +113,16 @@ async function main(): Promise<number> {
     return 1;
   }
 
+  // Policy: `reviewed` (default) will not merge a branch a reviewer rejected, or one nobody reviewed. `gated`
+  // merges on the gate alone — the old behaviour. The gate cannot tell "compiles and passes" from "a maintainer
+  // would take it"; only the review can, so ignoring it by default would make the review decorative.
+  const policy = (arg(argv, "--policy") ?? "reviewed") as "reviewed" | "gated";
+  if (policy !== "reviewed" && policy !== "gated") {
+    console.error(`merge: unknown --policy '${policy}' (reviewed | gated)`);
+    return 2;
+  }
+  const reviews = await latestReviews(REVIEWS);
+
   const unmerged = (await git(repo, ["branch", "--no-merged", trunk, "--list", pattern, "--format=%(refname:short)"]))
     .out.split("\n")
     .map((l) => l.trim())
@@ -133,7 +144,22 @@ async function main(): Promise<number> {
   }
 
   let merged = 0;
+  const parked: { branch: string; why: string }[] = [];
   for (const branch of unmerged.slice(0, max)) {
+    // A branch a reviewer rejected is not mergeable by policy, whatever the gate thinks.
+    const head = (await git(repo, ["rev-parse", "--short", branch])).out;
+    const review = reviews.get(branch) ?? reviews.get(head);
+    if (policy === "reviewed") {
+      if (!review) {
+        parked.push({ branch, why: "not reviewed — `harbor review --head " + branch + "`" });
+        continue;
+      }
+      if (review.verdict !== "merge") {
+        parked.push({ branch, why: `review said ${review.verdict}: ${review.reasons[0] ?? "no reason given"}` });
+        continue;
+      }
+    }
+
     const before = (await git(repo, ["rev-parse", trunk])).out;
     console.log(`\n→ merging ${branch}`);
     const m = await git(repo, ["merge", "--no-ff", "-m", `merge ${branch}`, branch, ...(ffOnly ? ["--ff-only"] : [])]);
@@ -178,7 +204,13 @@ async function main(): Promise<number> {
     merged++;
   }
 
+  if (parked.length) {
+    console.log(`\nparked ${parked.length} branch(es) — not merged, not failed:`);
+    for (const p of parked) console.log(`  · ${p.branch}: ${p.why}`);
+    console.log(`  policy is '${policy}'. Nothing was pushed, nothing was lost.`);
+  }
   console.log(`\nmerged ${merged} branch(es) into ${trunk}. Nothing was pushed.`);
+  // A parked branch is a policy outcome, not a failure: the loop should keep working while review catches up.
   return 0;
 }
 
