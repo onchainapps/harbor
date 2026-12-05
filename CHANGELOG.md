@@ -11,6 +11,20 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.23.1] — 2026-12-05
+
+**Action for consumers:** nothing. This is harbor's own memory, not tooling.
+
+### Added
+
+- **`MEMORY.md` for harbor itself** — the decision log, dead ends and gotchas this repo had been holding in
+  conversation instead of in the repo. Seeded with the real ones: why the merge queue waited, why attribution moved to
+  the worktree config, why the agent sandbox binds only state directories, and the traps that cost time
+  (`pkill` self-match, ImageMagick dropping strokes, importing a module that ends in `process.exit`, the gateway
+  rejecting `--no-restore-cwd`).
+
+Writing it was the honest test of the format: every entry had to be something a diff cannot carry.
+
 ## [0.23.0] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
