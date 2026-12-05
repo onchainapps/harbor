@@ -44,6 +44,10 @@ harbor intake --repo <path>     # what is queued, and why the rest is not
 
 Read the exit code, not the prose. `--pr` output is what belongs in a PR description.
 
+Under the verdict, the three newest `## Open questions` from the repo's `MEMORY.md` are printed. They are the
+frontier, not a pass criterion — read them before picking the next slice. A green gate on a build nobody can use is
+the failure mode this exists to shorten.
+
 ## The four rules
 
 1. **Run the gate before your first edit** and paste the verdict. That is the baseline; without it you cannot
