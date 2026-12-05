@@ -52,6 +52,7 @@ harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
 harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
+harbor skills add <url> | sync [--check] | list | remove <name>
 harbor version                         # version · HEAD · commits behind origin
 harbor upgrade                         # fetch + fast-forward + reinstall deps
 harbor slices                          # 0
@@ -107,6 +108,38 @@ machine, one is your neighbour.
 
 **One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
 pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.
+
+## 3b. Skill libraries — vendored, pinned, verified
+
+A recipe's `skills: [...]` resolves from `<repo>/.hermes/skills/<name>`, the profile, or the hub. A **library** is
+where the repo-local ones come from: a git source of skills, declared once, synced into `.hermes/skills/`, and pinned
+in a lockfile. `run` already symlinks `<repo>/.hermes` into every worktree, so a synced skill reaches the agent.
+
+```bash
+harbor skills add https://github.com/HarmonicLabs/hlabs-skills --name hlabs   # → .harbor/skills.json
+harbor skills sync            # clone/fetch, copy skills, write .harbor/skills.lock.json
+harbor skills sync --check    # exit 1 on drift: edited copy, moved source, missing skill
+harbor skills list            # declared libraries, pinned commits, per-skill digests
+harbor skills remove hlabs
+```
+
+| file | is |
+|---|---|
+| `.harbor/skills.json` | what you declared: `{name, url, ref, subdir}` per library |
+| `.harbor/skills.lock.json` | what you got: source commit + sha256 digest per skill |
+| `.harbor/skill-cache/<name>` | the checkout, refreshed on sync |
+| `.hermes/skills/<skill>` | the vendored copy the agent reads (untracked, `.harbor/`-adjacent) |
+
+`sync --check` is deliberately gateable — put it first in a recipe and a hand-edited vendored skill, or a source that
+moved under you, stops the gate instead of silently changing what the agent was told:
+
+```json
+{ "id": "skills", "cmd": "harbor skills sync --check", "timeoutSec": 60 }
+```
+
+Sources default to `ref: main`, `subdir: skills`, and a skill is a directory under `subdir` containing `SKILL.md`.
+Private sources work through your normal git credentials. `sync --install <profile>` also copies the skills into that
+Hermes profile (category from the skill's front-matter, else `library`).
 
 ## 4. File contracts — who may write what
 
