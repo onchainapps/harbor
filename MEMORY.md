@@ -31,6 +31,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
   independence.
 - 2026-12-05 · bakon · harbor now keeps MEMORY.md; the harness reads a bounded summary every run
 - 2026-12-05 · bakon · the gate prints the newest Open questions from MEMORY.md under the verdict — a green gate is the moment a session stops looking, and the frontier belongs on that screen (issue #4.3)
+- 2026-12-05 · bakon · harbor skill is installed in all 16 Hermes profiles and a first-turn pre_llm_call hook injects one reminder line per session — coverage is per-profile skill dirs, not --global (which only reaches the default profile)
 
 ## Dead ends
 
