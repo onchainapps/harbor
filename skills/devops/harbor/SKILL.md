@@ -73,6 +73,14 @@ and then ask Bakon to merge it, and do not leave one open pending "his call" —
 thread. Closing a PR because main already implements the idea (e.g. #3, superseded by v0.20.0
 `workflow/src/leases.ts`) is the normal outcome, not an escalation.
 
+## Skill libraries
+
+`harbor skills add <git-url>` declares a git source of skills (e.g. `HarmonicLabs/hlabs-skills`); `harbor skills sync`
+vendors them into `<repo>/.hermes/skills/` — which `run` links into every worktree — and pins the source commit plus a
+per-skill digest in `.harbor/skills.lock.json`. `sync --check` exits 1 on drift: an edited vendored copy, a moved
+source, a missing skill. Put that step in a recipe and the gate fails when what the agent was told changes silently.
+Never edit a vendored copy — fix the source and re-sync.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment

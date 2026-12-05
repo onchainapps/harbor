@@ -11,6 +11,45 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.25.0] — 2026-12-05
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor skills` — skill libraries: vendored, pinned, verified.** A recipe could already declare `skills: [...]`,
+  and `run` resolved them from `<repo>/.hermes/skills/<name>`, the profile, or the hub. What was missing was where a
+  repo-local skill comes **from**: every project re-cloned its skills repo by hand, at whatever commit was current
+  that day, and nothing recorded which one the gate ran against. On a real case
+  (`https://github.com/HarmonicLabs/hlabs-skills`) that is two skills, a clone, and no pin.
+
+  ```bash
+  harbor skills add <git-url> [--name N] [--ref main] [--subdir skills]
+  harbor skills sync [--check] [--install <profile>]
+  harbor skills list | remove <name>
+  ```
+
+  - `.harbor/skills.json` declares libraries; `.harbor/skills.lock.json` records the source commit and a sha256 digest
+    per skill; `.hermes/skills/<name>/` is the copy the agent reads (and `run` symlinks `.hermes` into every
+    worktree, so a synced skill is in the slice).
+  - **`sync --check` exits 1 on drift** — an edited vendored copy, a source that moved, or a missing skill. Put it in
+    a recipe and the gate stops when what the agent was told silently changes.
+  - `--install <profile>` also copies the skills into a Hermes profile, category from front-matter.
+  - Zero runtime dependencies: git via `Bun.spawn`, digest over the sorted file list.
+
+### Fixed
+
+- **`--repo .` meant "the harbor checkout", not the caller's directory.** The CLI spawns child scripts with
+  `cwd=ROOT`, so every relative path flag resolved against the wrong tree — `harbor skills add --repo .` wrote into
+  harbor instead of the target repo. Path-valued flags (`--repo`, `--tasks`, `--slice`, `--body`, `--file`) are now
+  absolutised before the cwd changes. Found by using the new command the way a human would, not the way the test
+  called the function.
+
+### Tests
+
+- 10 new integration tests against a real local git remote: declare → sync → lock, edited copy = drift, moved source
+  = drift, deleted copy named, duplicate names refused, empty subdir is an error. 120 tests total.
+
 ## [0.24.0] — 2026-12-05
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
