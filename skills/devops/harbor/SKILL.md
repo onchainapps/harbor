@@ -69,6 +69,16 @@ and then ask Bakon to merge it, and do not leave one open pending "his call" —
 thread. Closing a PR because main already implements the idea (e.g. #3, superseded by v0.20.0
 `workflow/src/leases.ts`) is the normal outcome, not an escalation.
 
+## Project memory
+
+`MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment
+gotchas, open questions. A summary is injected into your prompt.
+
+- Read it before you plan — it is cheaper than rediscovering a dead end.
+- **Append** one line when you learn something durable: `harbor memory add "<what and why>" --section dead-ends`.
+- **Never rewrite or delete a line.** `run` fails with `memory-rewritten` if a line disappears, even when the gate is
+  green. A memory that can be edited to fit today's story is worse than no memory.
+
 ## Slices
 
 Work comes from `<repo>/tasks/*.md`. `harbor slices --repo <path> --json` lists them; `harbor intake --repo <path>`

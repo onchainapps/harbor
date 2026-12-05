@@ -11,6 +11,39 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.23.0] — 2026-12-04
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **Project memory — `MEMORY.md`, append-only, read at the start of every run.** Harbor kept *what* happened in five
+  places: the gate's evidence, the ledger, the queue, the branch, the review records. None of them carried *why the
+  other design was rejected*, *what was already tried and failed*, or *the trap in this environment that cost a
+  morning* — exactly what a session loses when it is compacted, restarted, or handed to someone else.
+
+  ```markdown
+  ## Decisions      chosen, with the reason
+  ## Dead ends      tried, failed, do not retry
+  ## Gotchas        environment traps
+  ## Open questions unresolved, for a human
+  ```
+
+  - **A bounded summary is injected into every prompt** (~3 kB, most recent entries per section). A 40 kB file nobody
+    reads is the same as no file.
+  - **Append-only, and enforced.** If a line disappears between the start and end of a run, the verdict becomes
+    `memory-rewritten` **even when the gate is green** — the gate cannot see that the project's own history was edited
+    to fit the story. Whitespace and reordering are not deletions.
+  - `harbor memory`, `harbor memory --summary`, `harbor memory add "<why>" --section dead-ends`.
+  - After a passing slice the runner appends one line: `date · agent · slice · gate digest · status`. The kind of
+    entry nobody can reconstruct from a diff later.
+
+### Verified
+
+105 tests (11 new): scaffold completeness, section-targeted inserts, removed-line and rewrite detection, reordering
+tolerated, whitespace ignored, bounded summary. End to end with a stub agent: an append passes and lands on the
+branch; a rewrite fails with `gate: fail (memory-rewritten)`.
+
 ## [0.22.1] — 2026-12-04
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

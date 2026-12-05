@@ -26,6 +26,17 @@ The slice below is the whole job. Read it twice.
 - **Never guess.** If a decision is yours to make that only the human can make (a price, a name, two designs
   with a trade-off), stop and ask.
 
+## Project memory
+
+The repo keeps a `MEMORY.md`: the why behind decisions, dead ends, and environment traps. A summary is in this
+prompt.
+
+- **Append when you learn something durable** — a rejected approach and the reason, a trap that cost you time, a
+  decision a human would otherwise have to reconstruct. One line, date-first.
+- **Never rewrite or delete a line.** The run fails if a line disappears, even when the gate is green: a memory that
+  can be edited to fit the current story is worse than no memory.
+- Do not restate the diff. The commit already says what changed; this file is for what a commit cannot carry.
+
 ## If the slice gave you sources
 
 When the slice has a `## Research` section, the runner has already fetched those pages into `research/` and set

@@ -95,6 +95,9 @@ async function main(): Promise<number> {
     case "run":
       return run("run.ts", rest);
 
+    case "memory":
+      return run("memory.ts", rest);
+
     case "sync":
       return run("sync.ts", rest);
 

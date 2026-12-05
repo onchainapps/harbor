@@ -26,6 +26,7 @@ import { fetchResearch, summariseSources } from "./research.ts";
 import { runKey } from "./paths.ts";
 import { runReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
+import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -207,6 +208,7 @@ async function main(): Promise<number> {
   let bootstrap: string[] = [];
   let skills: string[] = [];
   let agentSandbox: "none" | "bwrap" = "none";
+  let memoryRewritten = 0;
   let wantReview = false;
   let recipeResearchNotes = 0;
   let testsFirst = false;
@@ -463,10 +465,18 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
 \`wild_west/client\` or any other checkout — those are other people's trees. Commit only inside this worktree.
 
 `;
+  // Project memory: the why that commits do not carry. Read every run, bounded to a few hundred tokens.
+  const memoryBefore = await readMemory(wt);
+  const memoryView = summarise(memoryBefore);
+  if (memoryView) log(`→ memory: ${memoryView.split("\n").length} lines of project context in the prompt`);
+
   const basePrompt = await Bun.file(PROMPT_PATH).text();
+  const memoryBlock = memoryView
+    ? `\n## Project memory — why, from previous sessions\n\nAppend to it (${MEMORY_FILE}) when you learn something durable: a decision and its reason, a dead end, a gotcha. Do not rewrite it.\n\n${memoryView}\n`
+    : `\n## Project memory\n\nNo ${MEMORY_FILE} yet. If you learn something durable — a rejected approach, an environment trap — append one line to it.\n`;
   const prompt = testsFirst
-    ? `${basePrompt}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
-    : `${basePrompt}\n\n${header}${sliceText}`;
+    ? `${basePrompt}${memoryBlock}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
+    : `${basePrompt}${memoryBlock}\n\n${header}${sliceText}`;
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
@@ -543,6 +553,16 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     });
     agentOk = ran.code === 0;
     lastAgentText = ran.text;
+
+    // Append-only memory. A memory an agent can rewrite is a memory that will be rewritten to fit the story.
+    const memoryAfter = await readMemory(wt);
+    const lost = lostLines(memoryBefore, memoryAfter);
+    if (lost.length) {
+      logWarn(`! ${MEMORY_FILE} is append-only — ${lost.length} line(s) were removed or rewritten:`);
+      for (const l of lost.slice(0, 3)) logWarn(`   - ${l.slice(0, 100)}`);
+      logWarn("  restoring nothing automatically: the diff is yours to explain.");
+      memoryRewritten = lost.length;
+    }
     if (existsSync(usagePath)) {
       try {
         const u = (await Bun.file(usagePath).json()) as {
@@ -647,7 +667,24 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     logWarn(`! the gate did not return JSON (exit ${gateExit}):`);
     logWarn(why || "(no output at all)");
   }
+  // A memory the agent rewrote voids the run even if the gate is green: the gate cannot see that the project's own
+  // history was edited to fit the story.
+  if (memoryRewritten) {
+    verdict = "fail";
+    status = "memory-rewritten";
+  }
   log(`→ gate: ${verdict} (${status}) ${digest}`);
+
+  // 4a. Record the outcome in project memory — one line, the kind a human cannot reconstruct from a diff later.
+  if (verdict === "pass") {
+    try {
+      await appendMemory(wt, "decisions", `${slug} · gate ${digest} · ${status}`, { by: agentName });
+      await sh(wt, ["git", "add", MEMORY_FILE]);
+      await sh(wt, ["git", "commit", "-qm", `memory: ${slug} (${status})`]);
+    } catch (err) {
+      logWarn(`! could not record the run in ${MEMORY_FILE}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   // 4b. Adversarial review — read-only: it reads the diff as text, gets no checkout, and cannot write. A gate says
   // "it compiles and the tests pass"; this asks whether a maintainer would merge it. A rejection opens nothing.
