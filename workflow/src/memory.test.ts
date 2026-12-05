@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SECTIONS, appendMemory, lostLines, readMemory, scaffold, summarise } from "./memory.ts";
+import { SECTIONS, appendMemory, lostLines, openQuestions, readMemory, scaffold, summarise } from "./memory.ts";
 
 let dir = "";
 
@@ -86,6 +86,63 @@ describe("append-only detection", () => {
     const before = "## Decisions\n\n- a\n";
     const after = "## Decisions\n-  a  \n\n";
     expect(lostLines(before, after)).toEqual([]);
+  });
+});
+
+describe("open questions on the gate screen", () => {
+  const mem = [
+    "# MEMORY",
+    "",
+    "## Decisions",
+    "- a decision, not a question",
+    "",
+    "## Gotchas",
+    "- a gotcha, also not a question",
+    "",
+    "## Open questions",
+    "- 2026-12-01 · harbor · oldest question",
+    "- 2026-12-05 · harbor · should leases be probed?",
+    "- 2026-12-05 · harbor · does wild_west get a remote?",
+  ].join("\n");
+
+  test("returns the newest entries, oldest first, with the bullet stripped", () => {
+    expect(openQuestions(mem, 2)).toEqual([
+      "2026-12-05 · harbor · should leases be probed?",
+      "2026-12-05 · harbor · does wild_west get a remote?",
+    ]);
+  });
+
+  test("a hard-wrapped entry is one question, not a severed first line", () => {
+    const wrapped = [
+      "## Open questions",
+      "- 2026-12-05 · harbor · a question that was",
+      "  wrapped by an editor mid-sentence",
+      "- next one",
+    ].join("\n");
+    expect(openQuestions(wrapped, 3)).toEqual([
+      "2026-12-05 · harbor · a question that was wrapped by an editor mid-sentence",
+      "next one",
+    ]);
+  });
+
+  test("never leaks entries from another section", () => {
+    const qs = openQuestions(mem, 10);
+    expect(qs).toHaveLength(3);
+    expect(qs.join("\n")).not.toContain("decision");
+    expect(qs.join("\n")).not.toContain("gotcha");
+  });
+
+  test("a missing or empty section yields nothing rather than guessing", () => {
+    expect(openQuestions("# MEMORY\n\n## Decisions\n- only a decision\n")).toEqual([]);
+    expect(openQuestions("")).toEqual([]);
+    expect(openQuestions(scaffold())).toEqual([]);
+  });
+
+  test("one runaway entry is truncated, not printed wholesale next to PASS", () => {
+    const long = `## Open questions\n- ${"x".repeat(500)}\n`;
+    const [q] = openQuestions(long, 3, 80);
+    expect(q!.length).toBeLessThanOrEqual(80);
+    expect(q!.endsWith("…")).toBe(true);
   });
 });
 

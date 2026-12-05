@@ -20,6 +20,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
 import { acquireLeases, leasesFor, releaseLeases } from "./leases.ts";
+import { MEMORY_FILE, openQuestions, readMemory } from "./memory.ts";
 
 interface StepResult {
   id: string;
@@ -46,6 +47,8 @@ interface Verdict {
   ms: number;
   steps: StepResult[];
   failedOn?: string;
+  /** The newest unresolved entries from the repo's MEMORY.md, printed next to the verdict. Never affects pass/fail. */
+  openQuestions?: string[];
 }
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -336,6 +339,15 @@ for (const step of failedOn ? [] : recipe.steps) {
 const failedStep = failedOn ? results.find((r) => r.id === failedOn) : undefined;
 const status: StepStatus = failedStep?.status ?? "passed";
 
+// The frontier, on the one screen a session always reads. Best-effort: an unreadable or unparseable memory file
+// must never turn a code verdict into a failure, so this is bounded and swallowed.
+let questions: string[] = [];
+try {
+  questions = openQuestions(await readMemory(repo), 3);
+} catch {
+  questions = [];
+}
+
 const body = {
   verdict: failedOn ? ("fail" as const) : ("pass" as const),
   status,
@@ -345,6 +357,7 @@ const body = {
   ms: Math.round(performance.now() - t0),
   steps: results,
   ...(failedOn ? { failedOn } : {}),
+  ...(questions.length ? { openQuestions: questions } : {}),
 };
 const digest = digestOf(body);
 const verdict: Verdict = { ...body, digest } as Verdict;
@@ -379,6 +392,10 @@ if (args.json) {
           : "";
     out.push("", `Failing output (\`${failedOn}\`), last lines:`, "```", ...step.tail, "```", note);
   }
+  if (questions.length) {
+    out.push("", `**Open questions** (from \`${MEMORY_FILE}\` — the frontier; the gate says nothing about them):`);
+    for (const q of questions) out.push(`- ${q}`);
+  }
   out.push("", `Evidence: \`${evidencePath}\``);
   console.log(out.join("\n"));
 } else {
@@ -387,6 +404,10 @@ if (args.json) {
     `${verdict.verdict.toUpperCase()}  ${recipe.name}  ${verdict.status}  ${secs}s  (${results.length} steps)  ${digest}`,
   );
   console.log(`evidence: ${evidencePath}`);
+  if (questions.length) {
+    console.log(`\nopen questions — ${MEMORY_FILE} (newest ${questions.length}, unresolved):`);
+    for (const q of questions) console.log(`  · ${q}`);
+  }
 }
 
 // Always release: a lease that outlives its run blocks every later run until someone deletes it by hand.

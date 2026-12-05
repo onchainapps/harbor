@@ -655,11 +655,18 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   let verdict: RunRecord["verdict"] = gateExit === 0 ? "pass" : "fail";
   let status = "unknown";
   let digest = "";
+  let questions: string[] = [];
   try {
-    const v = JSON.parse(gateOut) as { verdict?: string; status?: string; digest?: string };
+    const v = JSON.parse(gateOut) as {
+      verdict?: string;
+      status?: string;
+      digest?: string;
+      openQuestions?: string[];
+    };
     verdict = v.verdict === "pass" ? "pass" : "fail";
     status = v.status ?? status;
     digest = v.digest ?? digest;
+    questions = v.openQuestions ?? [];
   } catch {
     status = "unparseable-gate-output";
     // Never swallow why. A gate that crashed and a gate that failed look identical from the outside otherwise.
@@ -674,6 +681,11 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     status = "memory-rewritten";
   }
   log(`→ gate: ${verdict} (${status}) ${digest}`);
+  // The frontier travels with the verdict. A green gate is the moment a session would otherwise stop looking.
+  if (questions.length) {
+    log(`→ open questions (${MEMORY_FILE}):`);
+    for (const q of questions) log(`   · ${q}`);
+  }
 
   // 4a. Record the outcome in project memory — one line, the kind a human cannot reconstruct from a diff later.
   if (verdict === "pass") {

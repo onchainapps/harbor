@@ -30,6 +30,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
   peer-review the tests with the red run as evidence. A blind author misses the point, a fully-informed one loses
   independence.
 - 2026-12-05 · bakon · harbor now keeps MEMORY.md; the harness reads a bounded summary every run
+- 2026-12-05 · bakon · the gate prints the newest Open questions from MEMORY.md under the verdict — a green gate is the moment a session stops looking, and the frontier belongs on that screen (issue #4.3)
 
 ## Dead ends
 

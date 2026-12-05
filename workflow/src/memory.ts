@@ -111,6 +111,48 @@ export function lostLines(before: string, after: string): string[] {
 }
 
 /**
+ * The newest entries of one section, oldest first.
+ *
+ * Used by the gate to put the frontier on the screen a session always looks at. Section-scoped on purpose: a
+ * "newest three bullets in the file" would print gotchas in a repo whose questions section is empty, and a gate
+ * that shows the wrong thing is worse than one that shows nothing.
+ */
+export function sectionEntries(text: string, section: string, limit = 3, maxChars = 240): string[] {
+  const marker = `## ${section}`;
+  const start = text.indexOf(marker);
+  if (start < 0) return [];
+  const body = text.slice(start + marker.length);
+  const next = body.indexOf("\n## ");
+  const block = next < 0 ? body : body.slice(0, next);
+  const entries: string[] = [];
+  for (const raw of block.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("- ")) {
+      entries.push(line.slice(2).trim());
+    } else if (entries.length && /^\s{2,}/.test(raw)) {
+      // A hard-wrapped entry. These files get wrapped by hand and by editors; a parser that takes only the
+      // first line prints a severed clause next to PASS, which is worse than printing nothing.
+      entries[entries.length - 1] += ` ${line}`;
+    }
+  }
+  return entries.slice(-limit).map((e) => truncateAtWord(e, maxChars));
+}
+
+/** Cut a long entry at a word boundary so the gate screen shows a sentence, not a severed clause. */
+function truncateAtWord(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  const cut = text.slice(0, maxChars - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > maxChars * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** The unresolved frontier, newest last. Empty when the section is missing or has no entries. */
+export function openQuestions(text: string, limit = 3, maxChars = 400): string[] {
+  return sectionEntries(text, SECTIONS.questions, limit, maxChars);
+}
+
+/**
  * A bounded view for the prompt: the header, then the most recent entries of each section.
  *
  * The point is that it costs a few hundred tokens and is read every run. A memory nobody reads because it is 40 kB

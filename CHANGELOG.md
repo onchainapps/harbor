@@ -11,6 +11,27 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.24.0] — 2026-12-05
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **The gate prints the project's `Open questions` under the verdict.** `MEMORY.md`'s Open questions section is the
+  frontier of the work, and the gate is the one screen a session always looks at — but a green gate is also the
+  moment a session stops looking. The newest three entries now print under PASS/FAIL, travel in the verdict as
+  `openQuestions` (so `--json`, `--pr` and the `run` log all carry them), and are stored in the evidence record.
+
+  They never affect pass/fail: `verify.ts` reads them best-effort, and a missing or unreadable `MEMORY.md` is
+  silence, not a failure. The verdict still says exactly what the commands said.
+
+  This is the first half of issue #4, the one the handover ranked smallest and highest value. The measured case
+  behind the issue: a recipe passed all night while the same build decoded at **25 tok/s against 63 undrafted** —
+  the gate was green, the work was not done, and nothing on the screen pointed at what was unresolved.
+
+  One parser detail worth keeping: entries are joined across a hard-wrapped line. The first version printed
+  "…false of `watch`. Rewriting it" — a severed clause next to PASS — because these files are wrapped by hand.
+
 ## [0.23.2] — 2026-12-05
 
 **Action for consumers:** `harbor upgrade`.
