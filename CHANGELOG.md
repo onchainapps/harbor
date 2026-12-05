@@ -11,6 +11,17 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.23.2] — 2026-12-05
+
+**Action for consumers:** `harbor upgrade`.
+
+### Fixed
+
+- **`harbor memory add "text" --section dead-ends` wrote `text dead-ends` into the file.** The CLI joined every
+  non-flag argument, so the flag's own value became part of the sentence. Positionals are now parsed properly: a flag
+  and the word after it are consumed, not appended. Caught by using the command the way an agent would instead of the
+  way the test happened to call the function.
+
 ## [0.23.1] — 2026-12-05
 
 **Action for consumers:** nothing. This is harbor's own memory, not tooling.

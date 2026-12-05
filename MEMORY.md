@@ -29,7 +29,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
 - 2026-12-05 · harbor · two-author slices give the test author the task and boundary but **never** the implementation;
   peer-review the tests with the red run as evidence. A blind author misses the point, a fully-informed one loses
   independence.
-- 2026-12-05 · bakon · harbor now keeps MEMORY.md; the harness reads a bounded summary every run decisions
+- 2026-12-05 · bakon · harbor now keeps MEMORY.md; the harness reads a bounded summary every run
 
 ## Dead ends
 

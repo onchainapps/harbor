@@ -152,7 +152,20 @@ if (import.meta.main) {
   const cmd = argv[0];
 
   if (cmd === "add") {
-    const text = argv.slice(1).filter((a) => !a.startsWith("--") && a !== repo).join(" ").trim();
+    // Positionals only: flags and the values that follow them are not part of the sentence. Without this,
+    // `add "text" --section decisions` wrote "text decisions" into the file.
+    const VALUE_FLAGS = new Set(["--section", "--repo"]);
+    const words: string[] = [];
+    for (let i = 1; i < argv.length; i++) {
+      const a = argv[i]!;
+      if (VALUE_FLAGS.has(a)) {
+        i++; // skip its value
+        continue;
+      }
+      if (a.startsWith("--")) continue;
+      words.push(a);
+    }
+    const text = words.join(" ").trim();
     const section = (arg("--section") ?? "decisions") as SectionKey;
     if (!text) {
       console.error("usage: harbor memory add \"<what and why>\" [--section decisions|dead-ends|gotchas|questions] [--repo DIR]");
