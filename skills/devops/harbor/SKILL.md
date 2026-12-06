@@ -81,6 +81,13 @@ per-skill digest in `.harbor/skills.lock.json`. `sync --check` exits 1 on drift:
 source, a missing skill. Put that step in a recipe and the gate fails when what the agent was told changes silently.
 Never edit a vendored copy — fix the source and re-sync.
 
+## Standing goals
+
+`GOAL.md` in the repo is a standing goal: measured context, steps, standing orders, a `DONE WHEN`. `harbor goal set
+<file|->` (no length limit; stdin works), `--slice` to extract one from a slice, `harbor goal status`, and
+`harbor goal done "<measurement>"` to close it — which appends the measurement to `MEMORY.md`. Every `run` puts a
+bounded copy in the prompt with the standing orders. Do not rewrite an active goal: close it or pass `--force`.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment

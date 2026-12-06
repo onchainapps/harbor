@@ -53,6 +53,7 @@ harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-ru
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
 harbor skills add <url> | sync [--check] | list | remove <name>
+harbor goal set <file|-> | status | show | done "<evidence>" | clear
 harbor version                         # version · HEAD · commits behind origin
 harbor upgrade                         # fetch + fast-forward + reinstall deps
 harbor slices                          # 0
@@ -140,6 +141,32 @@ moved under you, stops the gate instead of silently changing what the agent was 
 Sources default to `ref: main`, `subdir: skills`, and a skill is a directory under `subdir` containing `SKILL.md`.
 Private sources work through your normal git credentials. `sync --install <profile>` also copies the skills into that
 Hermes profile (category from the skill's front-matter, else `library`).
+
+## 3c. Standing goals — the intent that outlives one slice
+
+`run` is one turn. Some work is not: a measured goal with context, steps, standing orders and a `DONE WHEN` — the kind
+that gets pasted into a chat and exceeds what a composer will accept. harbor keeps it in the repo and carries it into
+every run:
+
+```bash
+harbor goal set ~/goal.txt        # or: harbor goal set -   (stdin, no length limit)
+harbor goal set --slice tasks/07.md   # extract a `GOAL:` line or `## Goal` section
+harbor goal status                # title, DONE WHEN, runs, evidence, hand-edit drift
+harbor goal done "2.3 accepted/step, HE 158/160"   # closes it; writes one MEMORY.md line
+```
+
+| file | is |
+|---|---|
+| `GOAL.md` | the goal, committed and diffable. Rewriting it is a decision, not a habit |
+| `.harbor/goal.state.json` | status (`active`/`achieved`/`abandoned`), run count, digest, evidence |
+
+Every `run` whose repo has a goal puts a bounded copy in the prompt — the goal, its `DONE WHEN`, and the standing
+orders: *do not stop at "it compiles"; when a decision is needed choose what advances DONE WHEN and record why; stop
+when DONE WHEN is met or name the measurement that kills the line.* A slice that carries a `GOAL:`/`## Goal` block and
+finds no goal in the repo sets one before the agent starts.
+
+Replacing an **active** goal needs `--force`; the error names the goal and its run count. `goal done` refuses to
+invent evidence, and appends the measurement to `MEMORY.md` — the same append-only why-log the rest of harbor reads.
 
 ## 4. File contracts — who may write what
 
