@@ -44,6 +44,10 @@ harbor intake --repo <path>     # what is queued, and why the rest is not
 
 Read the exit code, not the prose. `--pr` output is what belongs in a PR description.
 
+Under the verdict, the three newest `## Open questions` from the repo's `MEMORY.md` are printed. They are the
+frontier, not a pass criterion — read them before picking the next slice. A green gate on a build nobody can use is
+the failure mode this exists to shorten.
+
 ## The four rules
 
 1. **Run the gate before your first edit** and paste the verdict. That is the baseline; without it you cannot
@@ -68,6 +72,30 @@ The agent owns the PR lifecycle on `onchainapps/harbor` end to end: open, review
 and then ask Bakon to merge it, and do not leave one open pending "his call" — decide, with the reason in the
 thread. Closing a PR because main already implements the idea (e.g. #3, superseded by v0.20.0
 `workflow/src/leases.ts`) is the normal outcome, not an escalation.
+
+## Skill libraries
+
+`harbor skills add <git-url>` declares a git source of skills (e.g. `HarmonicLabs/hlabs-skills`); `harbor skills sync`
+vendors them into `<repo>/.hermes/skills/` — which `run` links into every worktree — and pins the source commit plus a
+per-skill digest in `.harbor/skills.lock.json`. `sync --check` exits 1 on drift: an edited vendored copy, a moved
+source, a missing skill. Put that step in a recipe and the gate fails when what the agent was told changes silently.
+Never edit a vendored copy — fix the source and re-sync.
+
+## Standing goals
+
+`GOAL.md` in the repo is a standing goal: measured context, steps, standing orders, a `DONE WHEN`.
+
+**You set it, not the human.** When the user states a standing goal — typed, pasted, or attached — persist it yourself
+before doing the work: `harbor goal set -` (pipe the text in), `harbor goal set <path>`, or the same command you were
+going to run anyway, `harbor run --goal <path>`. Never tell the user to run the CLI, and never leave a long goal only
+in the chat where compaction will eat it.
+
+Every `run` puts a bounded copy in the prompt with the standing orders. Close it with `harbor goal done "<measurement>"`
+— that appends the measurement to `MEMORY.md`. Do not rewrite an active goal: close it or pass `--force`.
+
+`harbor pursue` runs the goal: `CHECK:` commands in `GOAL.md` decide "done" (there is no judge model), one eligible
+slice per budget unit, `WAIT UNTIL:` parks the loop. If the goal has no checks, pursue refuses — write the DONE WHEN
+as commands first, then pursue.
 
 ## Project memory
 

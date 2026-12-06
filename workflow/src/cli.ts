@@ -29,11 +29,35 @@ function argOf(argv: string[], name: string): string | undefined {
   return i >= 0 ? argv[i + 1] : undefined;
 }
 
+/**
+ * The child scripts run with cwd=ROOT (that is what `run` spawns), but the *caller* means paths relative to where
+ * they typed the command. Resolve path-valued flags here, before the cwd changes — otherwise `--repo .` silently
+ * means "the harbor checkout", which is exactly the expensive kind of wrong.
+ */
+function absolutePaths(args: string[]): string[] {
+  const PATH_FLAGS = new Set(["--repo", "--tasks", "--slice", "--body", "--file", "--goal"]);
+  const out = [...args];
+  for (let i = 0; i < out.length - 1; i++) {
+    const a = out[i]!;
+    const v = out[i + 1]!;
+    if (!PATH_FLAGS.has(a)) continue;
+    if (!v || v.startsWith("-") || v.startsWith("/") || v.startsWith("~")) continue;
+    out[i + 1] = resolve(process.cwd(), v);
+  }
+  return out;
+}
+
 async function run(script: string, args: string[]): Promise<number> {
-  const proc = Bun.spawn(["bun", join(SRC, script), ...args], {
+  const proc = Bun.spawn(["bun", join(SRC, script), ...absolutePaths(args)], {
     cwd: ROOT,
     stdio: ["inherit", "inherit", "inherit"],
-    env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}` },
+    // Children run with cwd=ROOT; the caller's directory travels separately so a positional file path (`GOAL.md`,
+    // `tasks/07.md`) can be resolved the way the person who typed it meant it.
+    env: {
+      ...process.env,
+      HARBOR_CWD: process.cwd(),
+      PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}`,
+    },
   });
   return await proc.exited;
 }
@@ -49,6 +73,9 @@ function usage(): void {
   harbor intake [--json] [--tasks DIR] [--pick N]
   harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
   harbor ledger [report|append --json '<rec>']
+  harbor skills add <git-url> | sync [--check] | list | remove <name>
+  harbor goal set <file|-> | show | status | done "<evidence>" | clear
+  harbor pursue [--repo DIR] [--max-runs N] [--profile AGENT] [--dry-run]
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
@@ -97,6 +124,18 @@ async function main(): Promise<number> {
 
     case "memory":
       return run("memory.ts", rest);
+
+    case "skills":
+      // `harbor skills add|remove|list|sync` — vendored skill libraries, pinned in a lockfile.
+      return run("skills.ts", rest);
+
+    case "goal":
+      // `harbor goal set|show|status|done|clear` — the standing intent, carried into every run's prompt.
+      return run("goal.ts", rest);
+
+    case "pursue":
+      // The goal engine: checks decide, slices are the unit of work, the budget is the backstop.
+      return run("pursue.ts", rest);
 
     case "sync":
       return run("sync.ts", rest);

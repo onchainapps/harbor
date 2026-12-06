@@ -11,6 +11,147 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.27.0] — 2026-12-06
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor pursue` — a goal engine whose judge is a command.** Read Hermes's engine first (`goals.py`: per-session
+  state, turn budget, deterministic quality gates before an LLM judge, wait barriers on pid/session/deadline, fail-open
+  judge, auto-pause on parse/transport failure). The useful half is the gates; the judge is the half harbor does not
+  need, because harbor already has a verifier a stranger can reproduce.
+
+  ```
+  GOAL: DFly2 pays for itself
+  CHECK: scripts/gate/bench_spec.sh --min 2.0
+  WAIT UNTIL: 2026-12-06T02:00:00Z
+  DONE WHEN: the checks pass.
+  ```
+
+  ```bash
+  harbor pursue --repo . --max-runs 6 --profile don-harbor
+  ```
+
+  - Loop: checks → best eligible slice → `run` → repeat. All checks pass → `goal done` with the check output as
+    evidence (and one `MEMORY.md` line).
+  - **A failing check is the judge**: it runs before any slice (an already-done goal costs nothing) and after every
+    slice. No model call decides "done".
+  - A red gate stops the loop (`run-failed`) instead of spending the rest of the budget on a red tree; an empty queue
+    stops and records the failing check as an open question.
+  - `WAIT UNTIL:` parks the loop (capped 6 h) — for closed GPU windows, not burned runs.
+  - `--max-runs` (default 6) is the backstop; exhausting it leaves the goal `active` and names the failing check.
+  - Refuses a goal with no checks: if "done" cannot be written as a command, the goal is not ready to pursue.
+
+  Design note: `workflow/GOAL-ENGINE.md` (Hermes's state machine, the mapping, and the four things deliberately not
+  built — judge model, slice generation, sub-goals, parallel runs).
+
+### Tests
+
+- 12 new tests: check parsing, one check's exit/timing/tail, met-after-one-slice, already-passing goal costs no run,
+  budget exhaustion leaves the goal active, empty queue, red gate stops, no checks refused, no goal, re-pursuing an
+  achieved goal, and queue eligibility reuse. 152 tests total.
+
+## [0.26.0] — 2026-12-06
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor goal` — a standing goal that outlives one slice.** `run` is one turn; the work that needs a goal is the
+  work that does not fit in one — measured context, steps, standing orders, a `DONE WHEN`. Those were being pasted
+  into chat composers, which reject or truncate a long attachment. Now the goal lives in the repo (`GOAL.md`, committed
+  and diffable), with state in `.harbor/goal.state.json`:
+
+  ```bash
+  harbor goal set <file|->          # a file or stdin: no length limit
+  harbor goal set --slice tasks/07.md   # extract a `GOAL:` line or `## Goal` section
+  harbor goal status | show | clear
+  harbor goal done "<measurement that closed it>" [--abandon]
+  ```
+
+  - Every `run` on a repo with a goal puts a **bounded** block in the prompt: the goal, its `DONE WHEN`, and the
+    standing orders — don't stop at "it compiles", choose what advances DONE WHEN and record why, stop when DONE WHEN
+    is met or name the measurement that kills the line.
+  - A slice carrying a `GOAL:`/`## Goal` block **sets the goal itself** when the repo has none — the composer case,
+    solved where the text already is.
+  - Replacing an *active* goal needs `--force` and the error names it with its run count. `done` refuses to invent
+    evidence and appends the measurement to `MEMORY.md` (decisions when achieved, dead ends when abandoned).
+  - A hand-edited `GOAL.md` is visible in `status` (digest), so "the goal changed under the agent" is a fact, not a
+    suspicion.
+
+### Fixed
+
+- **A wrapped `DONE WHEN:` was truncated at its first line.** The parser split the remainder on `\n`, whose first
+  element was empty, and the empty-line terminator ended the clause immediately. Every real goal in the paste format
+  wraps, so this was the common case, not the edge.
+
+### Tests
+
+- 19 new tests: parsing (wrapped DONE WHEN, sections, no-DONE-WHEN), state (idempotent re-set, `--force`, run counting
+  only while active), closing (evidence → MEMORY.md, abandon → dead ends, digest follows the rewrite), prompt block
+  (bounded, standing orders present), slice extraction. 140 tests total.
+
+## [0.25.0] — 2026-12-05
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor skills` — skill libraries: vendored, pinned, verified.** A recipe could already declare `skills: [...]`,
+  and `run` resolved them from `<repo>/.hermes/skills/<name>`, the profile, or the hub. What was missing was where a
+  repo-local skill comes **from**: every project re-cloned its skills repo by hand, at whatever commit was current
+  that day, and nothing recorded which one the gate ran against. On a real case
+  (`https://github.com/HarmonicLabs/hlabs-skills`) that is two skills, a clone, and no pin.
+
+  ```bash
+  harbor skills add <git-url> [--name N] [--ref main] [--subdir skills]
+  harbor skills sync [--check] [--install <profile>]
+  harbor skills list | remove <name>
+  ```
+
+  - `.harbor/skills.json` declares libraries; `.harbor/skills.lock.json` records the source commit and a sha256 digest
+    per skill; `.hermes/skills/<name>/` is the copy the agent reads (and `run` symlinks `.hermes` into every
+    worktree, so a synced skill is in the slice).
+  - **`sync --check` exits 1 on drift** — an edited vendored copy, a source that moved, or a missing skill. Put it in
+    a recipe and the gate stops when what the agent was told silently changes.
+  - `--install <profile>` also copies the skills into a Hermes profile, category from front-matter.
+  - Zero runtime dependencies: git via `Bun.spawn`, digest over the sorted file list.
+
+### Fixed
+
+- **`--repo .` meant "the harbor checkout", not the caller's directory.** The CLI spawns child scripts with
+  `cwd=ROOT`, so every relative path flag resolved against the wrong tree — `harbor skills add --repo .` wrote into
+  harbor instead of the target repo. Path-valued flags (`--repo`, `--tasks`, `--slice`, `--body`, `--file`) are now
+  absolutised before the cwd changes. Found by using the new command the way a human would, not the way the test
+  called the function.
+
+### Tests
+
+- 10 new integration tests against a real local git remote: declare → sync → lock, edited copy = drift, moved source
+  = drift, deleted copy named, duplicate names refused, empty subdir is an error. 120 tests total.
+
+## [0.24.0] — 2026-12-05
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **The gate prints the project's `Open questions` under the verdict.** `MEMORY.md`'s Open questions section is the
+  frontier of the work, and the gate is the one screen a session always looks at — but a green gate is also the
+  moment a session stops looking. The newest three entries now print under PASS/FAIL, travel in the verdict as
+  `openQuestions` (so `--json`, `--pr` and the `run` log all carry them), and are stored in the evidence record.
+
+  They never affect pass/fail: `verify.ts` reads them best-effort, and a missing or unreadable `MEMORY.md` is
+  silence, not a failure. The verdict still says exactly what the commands said.
+
+  This is the first half of issue #4, the one the handover ranked smallest and highest value. The measured case
+  behind the issue: a recipe passed all night while the same build decoded at **25 tok/s against 63 undrafted** —
+  the gate was green, the work was not done, and nothing on the screen pointed at what was unresolved.
+
+  One parser detail worth keeping: entries are joined across a hard-wrapped line. The first version printed
+  "…false of `watch`. Rewriting it" — a severed clause next to PASS — because these files are wrapped by hand.
+
 ## [0.23.2] — 2026-12-05
 
 **Action for consumers:** `harbor upgrade`.

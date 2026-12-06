@@ -52,6 +52,8 @@ harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
 harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
+harbor skills add <url> | sync [--check] | list | remove <name>
+harbor goal set <file|-> | status | show | done "<evidence>" | clear
 harbor version                         # version · HEAD · commits behind origin
 harbor upgrade                         # fetch + fast-forward + reinstall deps
 harbor slices                          # 0
@@ -62,6 +64,11 @@ harbor lesson "<what happened; cost; rule>"
 `--json` = full verdict object. `--pr` = ready-to-paste PR block. Every run writes
 `.harbor/evidence/<ISO>-<recipe>-<digest>.json`, where `digest` is `sha256` over the record body — edit the file
 and the digest in its name no longer matches.
+
+When the repo has a `MEMORY.md`, the verdict also carries `openQuestions`: the newest three entries from
+`## Open questions`, printed under PASS/FAIL (and into the `--pr` block and the `run` log). They are context for the
+next slice and never affect pass/fail. A gate that is green on an unusable build is exactly the case this is for:
+the frontier belongs on the one screen a session always reads.
 
 ## 3. Recipe schema — the gate is a JSON file
 
@@ -102,6 +109,87 @@ machine, one is your neighbour.
 
 **One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
 pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.
+
+## 3b. Skill libraries — vendored, pinned, verified
+
+A recipe's `skills: [...]` resolves from `<repo>/.hermes/skills/<name>`, the profile, or the hub. A **library** is
+where the repo-local ones come from: a git source of skills, declared once, synced into `.hermes/skills/`, and pinned
+in a lockfile. `run` already symlinks `<repo>/.hermes` into every worktree, so a synced skill reaches the agent.
+
+```bash
+harbor skills add https://github.com/HarmonicLabs/hlabs-skills --name hlabs   # → .harbor/skills.json
+harbor skills sync            # clone/fetch, copy skills, write .harbor/skills.lock.json
+harbor skills sync --check    # exit 1 on drift: edited copy, moved source, missing skill
+harbor skills list            # declared libraries, pinned commits, per-skill digests
+harbor skills remove hlabs
+```
+
+| file | is |
+|---|---|
+| `.harbor/skills.json` | what you declared: `{name, url, ref, subdir}` per library |
+| `.harbor/skills.lock.json` | what you got: source commit + sha256 digest per skill |
+| `.harbor/skill-cache/<name>` | the checkout, refreshed on sync |
+| `.hermes/skills/<skill>` | the vendored copy the agent reads (untracked, `.harbor/`-adjacent) |
+
+`sync --check` is deliberately gateable — put it first in a recipe and a hand-edited vendored skill, or a source that
+moved under you, stops the gate instead of silently changing what the agent was told:
+
+```json
+{ "id": "skills", "cmd": "harbor skills sync --check", "timeoutSec": 60 }
+```
+
+Sources default to `ref: main`, `subdir: skills`, and a skill is a directory under `subdir` containing `SKILL.md`.
+Private sources work through your normal git credentials. `sync --install <profile>` also copies the skills into that
+Hermes profile (category from the skill's front-matter, else `library`).
+
+## 3c. Standing goals — the intent that outlives one slice
+
+`run` is one turn. Some work is not: a measured goal with context, steps, standing orders and a `DONE WHEN` — the kind
+that gets pasted into a chat and exceeds what a composer will accept. **The agent persists it, not the human**: when a
+goal arrives in conversation, the agent runs `harbor goal set -` (stdin), `harbor goal set <path>`, or
+`harbor run --goal <path>` — the same run it was about to do.
+
+```bash
+harbor goal set ~/goal.txt        # or: harbor goal set -   (stdin, no length limit)
+harbor goal set --slice tasks/07.md   # extract a `GOAL:` line or `## Goal` section
+harbor run --repo . --slice tasks/07.md --goal ~/goal.txt   # set it and run in one step
+harbor goal status                # title, DONE WHEN, runs, evidence, hand-edit drift
+harbor goal done "2.3 accepted/step, HE 158/160"   # closes it; writes one MEMORY.md line
+```
+
+| file | is |
+|---|---|
+| `GOAL.md` | the goal, committed and diffable. Rewriting it is a decision, not a habit |
+| `.harbor/goal.state.json` | status (`active`/`achieved`/`abandoned`), run count, digest, evidence |
+
+Every `run` whose repo has a goal puts a bounded copy in the prompt — the goal, its `DONE WHEN`, and the standing
+orders: *do not stop at "it compiles"; when a decision is needed choose what advances DONE WHEN and record why; stop
+when DONE WHEN is met or name the measurement that kills the line.* A slice that carries a `GOAL:`/`## Goal` block and
+finds no goal in the repo sets one before the agent starts.
+
+Replacing an **active** goal needs `--force`; the error names the goal and its run count. `goal done` refuses to
+invent evidence, and appends the measurement to `MEMORY.md` — the same append-only why-log the rest of harbor reads.
+
+### `harbor pursue` — the engine
+
+A goal is only pursuable if "done" is a command. Write it as checks:
+
+```
+GOAL: DFly2 pays for itself
+CHECK: scripts/gate/bench_spec.sh --min 2.0       # exits 0 when acceptance is enough
+CHECK: bun run evals/he.sh                        # exits 0 when quality holds
+WAIT UNTIL: 2026-12-06T02:00:00Z                  # optional: park instead of burning a run
+DONE WHEN: the checks pass.
+```
+
+```bash
+harbor pursue --repo . --max-runs 6 --profile don-harbor
+```
+
+Each iteration: run the checks (all pass → goal met, closed with the check output as evidence) → pick the best eligible
+slice → `run` it → repeat. An empty queue stops with the failing check recorded as an open question; a red gate stops
+without spending budget; the run budget is the backstop. Exit `0` met · `1` stopped · `2` no goal / no checks.
+`workflow/GOAL-ENGINE.md` explains why the judge is a command and not a model.
 
 ## 4. File contracts — who may write what
 

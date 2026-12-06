@@ -30,6 +30,11 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
   peer-review the tests with the red run as evidence. A blind author misses the point, a fully-informed one loses
   independence.
 - 2026-12-05 · bakon · harbor now keeps MEMORY.md; the harness reads a bounded summary every run
+- 2026-12-05 · bakon · the gate prints the newest Open questions from MEMORY.md under the verdict — a green gate is the moment a session stops looking, and the frontier belongs on that screen (issue #4.3)
+- 2026-12-05 · bakon · harbor skill is installed in all 16 Hermes profiles and a first-turn pre_llm_call hook injects one reminder line per session — coverage is per-profile skill dirs, not --global (which only reaches the default profile)
+- 2026-12-05 · bakon · skill libraries exist because every project re-cloned its skills repo by hand at whatever commit was current — now the source is declared, vendored into .hermes/skills (which run links into worktrees), and pinned with a per-skill digest so sync --check can gate drift
+- 2026-12-06 · bakon · goals live in GOAL.md, not in a chat message: composers truncate long goals, files survive compaction, and every run carries a bounded copy plus the standing orders; closing one writes the measurement into MEMORY.md
+- 2026-12-06 · bakon · pursue is gate-driven, not judge-driven: a CHECK exiting zero is the only authority on done, because an LLM judge is weaker than the verifier harbor already has (design note: workflow/GOAL-ENGINE.md)
 
 ## Dead ends
 

@@ -27,6 +27,7 @@ import { runKey } from "./paths.ts";
 import { runReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
+import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -59,6 +60,8 @@ interface Opts {
   agent: string;
   /** Summariser agents over `## Research` sources. 0 = off; the recipe may set a default. */
   researchAgents: number;
+  /** Set/refresh the standing goal from a file (or `-` for stdin) as part of the run. */
+  goal: string;
 }
 
 function parse(): Opts {
@@ -69,7 +72,7 @@ function parse(): Opts {
   };
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--base REF] [--dry-run] [--keep]",
+      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--base REF] [--dry-run] [--keep] [--goal FILE|-]",
     );
     process.exit(2);
   }
@@ -94,6 +97,7 @@ function parse(): Opts {
     json: argv.includes("--json"),
     agent: argv.includes("--agent") ? (arg("--agent") ?? "") : "",
     researchAgents: Number(arg("--research-agents") ?? "0") || 0,
+    goal: arg("--goal") ?? "",
   };
 }
 
@@ -474,9 +478,44 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   const memoryBlock = memoryView
     ? `\n## Project memory — why, from previous sessions\n\nAppend to it (${MEMORY_FILE}) when you learn something durable: a decision and its reason, a dead end, a gotcha. Do not rewrite it.\n\n${memoryView}\n`
     : `\n## Project memory\n\nNo ${MEMORY_FILE} yet. If you learn something durable — a rejected approach, an environment trap — append one line to it.\n`;
+  // Standing goal. Read from the source repo (the worktree may predate GOAL.md), and if the slice carries a long
+  // goal while the repo has none, set it here: a chat composer rejects or truncates long goals, a slice file does not.
+  let goalText = (await readGoal(o.repo)) ?? (await readGoal(wt));
+  // `--goal <file|->`: the agent that just received a long goal persists it in the same command it already runs.
+  // An existing active goal is not overwritten by a run — setGoal refuses, and the run uses what is there.
+  if (o.goal) {
+    const text =
+      o.goal === "-" ? await new Response(Bun.stdin.stream()).text() : await Bun.file(o.goal).text();
+    const res = await setGoal(o.repo, text).catch((e: unknown) => {
+      logWarn(`! --goal not applied: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    });
+    if (res) {
+      goalText = text;
+      await Bun.write(join(wt, GOAL_FILE), `${text.trim()}\n`);
+      log(`→ goal: set from --goal (${GOAL_FILE})`);
+    }
+  }
+  if (!goalText) {
+    const embedded = goalFromSlice(sliceText);
+    if (embedded) {
+      const res = await setGoal(o.repo, embedded).catch(() => null);
+      if (res) {
+        goalText = embedded;
+        await Bun.write(join(wt, GOAL_FILE), `${embedded}\n`);
+        log(`→ goal: set from the slice (${GOAL_FILE})`);
+      }
+    }
+  }
+  const goalTextOut = goalText ? `\n${goalBlock(goalText)}\n` : "";
+  if (goalText) {
+    log(`→ goal: ${goalText.split("\n")[0]!.replace(/^GOAL:\s*/i, "").slice(0, 80)}`);
+    await recordRun(o.repo).catch(() => {});
+  }
+
   const prompt = testsFirst
-    ? `${basePrompt}${memoryBlock}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
-    : `${basePrompt}${memoryBlock}\n\n${header}${sliceText}`;
+    ? `${basePrompt}${memoryBlock}${goalTextOut}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
+    : `${basePrompt}${memoryBlock}${goalTextOut}\n\n${header}${sliceText}`;
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";
@@ -655,11 +694,18 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   let verdict: RunRecord["verdict"] = gateExit === 0 ? "pass" : "fail";
   let status = "unknown";
   let digest = "";
+  let questions: string[] = [];
   try {
-    const v = JSON.parse(gateOut) as { verdict?: string; status?: string; digest?: string };
+    const v = JSON.parse(gateOut) as {
+      verdict?: string;
+      status?: string;
+      digest?: string;
+      openQuestions?: string[];
+    };
     verdict = v.verdict === "pass" ? "pass" : "fail";
     status = v.status ?? status;
     digest = v.digest ?? digest;
+    questions = v.openQuestions ?? [];
   } catch {
     status = "unparseable-gate-output";
     // Never swallow why. A gate that crashed and a gate that failed look identical from the outside otherwise.
@@ -674,6 +720,11 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     status = "memory-rewritten";
   }
   log(`→ gate: ${verdict} (${status}) ${digest}`);
+  // The frontier travels with the verdict. A green gate is the moment a session would otherwise stop looking.
+  if (questions.length) {
+    log(`→ open questions (${MEMORY_FILE}):`);
+    for (const q of questions) log(`   · ${q}`);
+  }
 
   // 4a. Record the outcome in project memory — one line, the kind a human cannot reconstruct from a diff later.
   if (verdict === "pass") {
