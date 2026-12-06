@@ -145,12 +145,14 @@ Hermes profile (category from the skill's front-matter, else `library`).
 ## 3c. Standing goals — the intent that outlives one slice
 
 `run` is one turn. Some work is not: a measured goal with context, steps, standing orders and a `DONE WHEN` — the kind
-that gets pasted into a chat and exceeds what a composer will accept. harbor keeps it in the repo and carries it into
-every run:
+that gets pasted into a chat and exceeds what a composer will accept. **The agent persists it, not the human**: when a
+goal arrives in conversation, the agent runs `harbor goal set -` (stdin), `harbor goal set <path>`, or
+`harbor run --goal <path>` — the same run it was about to do.
 
 ```bash
 harbor goal set ~/goal.txt        # or: harbor goal set -   (stdin, no length limit)
 harbor goal set --slice tasks/07.md   # extract a `GOAL:` line or `## Goal` section
+harbor run --repo . --slice tasks/07.md --goal ~/goal.txt   # set it and run in one step
 harbor goal status                # title, DONE WHEN, runs, evidence, hand-edit drift
 harbor goal done "2.3 accepted/step, HE 158/160"   # closes it; writes one MEMORY.md line
 ```
@@ -167,6 +169,27 @@ finds no goal in the repo sets one before the agent starts.
 
 Replacing an **active** goal needs `--force`; the error names the goal and its run count. `goal done` refuses to
 invent evidence, and appends the measurement to `MEMORY.md` — the same append-only why-log the rest of harbor reads.
+
+### `harbor pursue` — the engine
+
+A goal is only pursuable if "done" is a command. Write it as checks:
+
+```
+GOAL: DFly2 pays for itself
+CHECK: scripts/gate/bench_spec.sh --min 2.0       # exits 0 when acceptance is enough
+CHECK: bun run evals/he.sh                        # exits 0 when quality holds
+WAIT UNTIL: 2026-12-06T02:00:00Z                  # optional: park instead of burning a run
+DONE WHEN: the checks pass.
+```
+
+```bash
+harbor pursue --repo . --max-runs 6 --profile don-harbor
+```
+
+Each iteration: run the checks (all pass → goal met, closed with the check output as evidence) → pick the best eligible
+slice → `run` it → repeat. An empty queue stops with the failing check recorded as an open question; a red gate stops
+without spending budget; the run budget is the backstop. Exit `0` met · `1` stopped · `2` no goal / no checks.
+`workflow/GOAL-ENGINE.md` explains why the judge is a command and not a model.
 
 ## 4. File contracts — who may write what
 

@@ -11,6 +11,47 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.27.0] — 2026-12-06
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor pursue` — a goal engine whose judge is a command.** Read Hermes's engine first (`goals.py`: per-session
+  state, turn budget, deterministic quality gates before an LLM judge, wait barriers on pid/session/deadline, fail-open
+  judge, auto-pause on parse/transport failure). The useful half is the gates; the judge is the half harbor does not
+  need, because harbor already has a verifier a stranger can reproduce.
+
+  ```
+  GOAL: DFly2 pays for itself
+  CHECK: scripts/gate/bench_spec.sh --min 2.0
+  WAIT UNTIL: 2026-12-06T02:00:00Z
+  DONE WHEN: the checks pass.
+  ```
+
+  ```bash
+  harbor pursue --repo . --max-runs 6 --profile don-harbor
+  ```
+
+  - Loop: checks → best eligible slice → `run` → repeat. All checks pass → `goal done` with the check output as
+    evidence (and one `MEMORY.md` line).
+  - **A failing check is the judge**: it runs before any slice (an already-done goal costs nothing) and after every
+    slice. No model call decides "done".
+  - A red gate stops the loop (`run-failed`) instead of spending the rest of the budget on a red tree; an empty queue
+    stops and records the failing check as an open question.
+  - `WAIT UNTIL:` parks the loop (capped 6 h) — for closed GPU windows, not burned runs.
+  - `--max-runs` (default 6) is the backstop; exhausting it leaves the goal `active` and names the failing check.
+  - Refuses a goal with no checks: if "done" cannot be written as a command, the goal is not ready to pursue.
+
+  Design note: `workflow/GOAL-ENGINE.md` (Hermes's state machine, the mapping, and the four things deliberately not
+  built — judge model, slice generation, sub-goals, parallel runs).
+
+### Tests
+
+- 12 new tests: check parsing, one check's exit/timing/tail, met-after-one-slice, already-passing goal costs no run,
+  budget exhaustion leaves the goal active, empty queue, red gate stops, no checks refused, no goal, re-pursuing an
+  achieved goal, and queue eligibility reuse. 152 tests total.
+
 ## [0.26.0] — 2026-12-06
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

@@ -60,6 +60,8 @@ interface Opts {
   agent: string;
   /** Summariser agents over `## Research` sources. 0 = off; the recipe may set a default. */
   researchAgents: number;
+  /** Set/refresh the standing goal from a file (or `-` for stdin) as part of the run. */
+  goal: string;
 }
 
 function parse(): Opts {
@@ -70,7 +72,7 @@ function parse(): Opts {
   };
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--base REF] [--dry-run] [--keep]",
+      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--base REF] [--dry-run] [--keep] [--goal FILE|-]",
     );
     process.exit(2);
   }
@@ -95,6 +97,7 @@ function parse(): Opts {
     json: argv.includes("--json"),
     agent: argv.includes("--agent") ? (arg("--agent") ?? "") : "",
     researchAgents: Number(arg("--research-agents") ?? "0") || 0,
+    goal: arg("--goal") ?? "",
   };
 }
 
@@ -478,6 +481,21 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   // Standing goal. Read from the source repo (the worktree may predate GOAL.md), and if the slice carries a long
   // goal while the repo has none, set it here: a chat composer rejects or truncates long goals, a slice file does not.
   let goalText = (await readGoal(o.repo)) ?? (await readGoal(wt));
+  // `--goal <file|->`: the agent that just received a long goal persists it in the same command it already runs.
+  // An existing active goal is not overwritten by a run — setGoal refuses, and the run uses what is there.
+  if (o.goal) {
+    const text =
+      o.goal === "-" ? await new Response(Bun.stdin.stream()).text() : await Bun.file(o.goal).text();
+    const res = await setGoal(o.repo, text).catch((e: unknown) => {
+      logWarn(`! --goal not applied: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    });
+    if (res) {
+      goalText = text;
+      await Bun.write(join(wt, GOAL_FILE), `${text.trim()}\n`);
+      log(`→ goal: set from --goal (${GOAL_FILE})`);
+    }
+  }
   if (!goalText) {
     const embedded = goalFromSlice(sliceText);
     if (embedded) {

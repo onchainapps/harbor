@@ -35,7 +35,7 @@ function argOf(argv: string[], name: string): string | undefined {
  * means "the harbor checkout", which is exactly the expensive kind of wrong.
  */
 function absolutePaths(args: string[]): string[] {
-  const PATH_FLAGS = new Set(["--repo", "--tasks", "--slice", "--body", "--file"]);
+  const PATH_FLAGS = new Set(["--repo", "--tasks", "--slice", "--body", "--file", "--goal"]);
   const out = [...args];
   for (let i = 0; i < out.length - 1; i++) {
     const a = out[i]!;
@@ -51,7 +51,13 @@ async function run(script: string, args: string[]): Promise<number> {
   const proc = Bun.spawn(["bun", join(SRC, script), ...absolutePaths(args)], {
     cwd: ROOT,
     stdio: ["inherit", "inherit", "inherit"],
-    env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}` },
+    // Children run with cwd=ROOT; the caller's directory travels separately so a positional file path (`GOAL.md`,
+    // `tasks/07.md`) can be resolved the way the person who typed it meant it.
+    env: {
+      ...process.env,
+      HARBOR_CWD: process.cwd(),
+      PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}`,
+    },
   });
   return await proc.exited;
 }
@@ -69,6 +75,7 @@ function usage(): void {
   harbor ledger [report|append --json '<rec>']
   harbor skills add <git-url> | sync [--check] | list | remove <name>
   harbor goal set <file|-> | show | status | done "<evidence>" | clear
+  harbor pursue [--repo DIR] [--max-runs N] [--profile AGENT] [--dry-run]
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
@@ -125,6 +132,10 @@ async function main(): Promise<number> {
     case "goal":
       // `harbor goal set|show|status|done|clear` — the standing intent, carried into every run's prompt.
       return run("goal.ts", rest);
+
+    case "pursue":
+      // The goal engine: checks decide, slices are the unit of work, the budget is the backstop.
+      return run("pursue.ts", rest);
 
     case "sync":
       return run("sync.ts", rest);
