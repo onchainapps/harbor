@@ -27,6 +27,7 @@ import { runKey } from "./paths.ts";
 import { runReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
+import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -474,9 +475,29 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
   const memoryBlock = memoryView
     ? `\n## Project memory — why, from previous sessions\n\nAppend to it (${MEMORY_FILE}) when you learn something durable: a decision and its reason, a dead end, a gotcha. Do not rewrite it.\n\n${memoryView}\n`
     : `\n## Project memory\n\nNo ${MEMORY_FILE} yet. If you learn something durable — a rejected approach, an environment trap — append one line to it.\n`;
+  // Standing goal. Read from the source repo (the worktree may predate GOAL.md), and if the slice carries a long
+  // goal while the repo has none, set it here: a chat composer rejects or truncates long goals, a slice file does not.
+  let goalText = (await readGoal(o.repo)) ?? (await readGoal(wt));
+  if (!goalText) {
+    const embedded = goalFromSlice(sliceText);
+    if (embedded) {
+      const res = await setGoal(o.repo, embedded).catch(() => null);
+      if (res) {
+        goalText = embedded;
+        await Bun.write(join(wt, GOAL_FILE), `${embedded}\n`);
+        log(`→ goal: set from the slice (${GOAL_FILE})`);
+      }
+    }
+  }
+  const goalTextOut = goalText ? `\n${goalBlock(goalText)}\n` : "";
+  if (goalText) {
+    log(`→ goal: ${goalText.split("\n")[0]!.replace(/^GOAL:\s*/i, "").slice(0, 80)}`);
+    await recordRun(o.repo).catch(() => {});
+  }
+
   const prompt = testsFirst
-    ? `${basePrompt}${memoryBlock}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
-    : `${basePrompt}${memoryBlock}\n\n${header}${sliceText}`;
+    ? `${basePrompt}${memoryBlock}${goalTextOut}\n\n${header}${implementPrompt({ sliceText, testPaths })}`
+    : `${basePrompt}${memoryBlock}${goalTextOut}\n\n${header}${sliceText}`;
   let agentOk = true;
   let infraFailure: string | null = null;
   let lastAgentText = "";

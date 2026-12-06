@@ -68,6 +68,7 @@ function usage(): void {
   harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
   harbor ledger [report|append --json '<rec>']
   harbor skills add <git-url> | sync [--check] | list | remove <name>
+  harbor goal set <file|-> | show | status | done "<evidence>" | clear
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
@@ -120,6 +121,10 @@ async function main(): Promise<number> {
     case "skills":
       // `harbor skills add|remove|list|sync` — vendored skill libraries, pinned in a lockfile.
       return run("skills.ts", rest);
+
+    case "goal":
+      // `harbor goal set|show|status|done|clear` — the standing intent, carried into every run's prompt.
+      return run("goal.ts", rest);
 
     case "sync":
       return run("sync.ts", rest);
