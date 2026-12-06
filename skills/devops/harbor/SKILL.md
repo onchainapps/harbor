@@ -83,10 +83,19 @@ Never edit a vendored copy — fix the source and re-sync.
 
 ## Standing goals
 
-`GOAL.md` in the repo is a standing goal: measured context, steps, standing orders, a `DONE WHEN`. `harbor goal set
-<file|->` (no length limit; stdin works), `--slice` to extract one from a slice, `harbor goal status`, and
-`harbor goal done "<measurement>"` to close it — which appends the measurement to `MEMORY.md`. Every `run` puts a
-bounded copy in the prompt with the standing orders. Do not rewrite an active goal: close it or pass `--force`.
+`GOAL.md` in the repo is a standing goal: measured context, steps, standing orders, a `DONE WHEN`.
+
+**You set it, not the human.** When the user states a standing goal — typed, pasted, or attached — persist it yourself
+before doing the work: `harbor goal set -` (pipe the text in), `harbor goal set <path>`, or the same command you were
+going to run anyway, `harbor run --goal <path>`. Never tell the user to run the CLI, and never leave a long goal only
+in the chat where compaction will eat it.
+
+Every `run` puts a bounded copy in the prompt with the standing orders. Close it with `harbor goal done "<measurement>"`
+— that appends the measurement to `MEMORY.md`. Do not rewrite an active goal: close it or pass `--force`.
+
+`harbor pursue` runs the goal: `CHECK:` commands in `GOAL.md` decide "done" (there is no judge model), one eligible
+slice per budget unit, `WAIT UNTIL:` parks the loop. If the goal has no checks, pursue refuses — write the DONE WHEN
+as commands first, then pursue.
 
 ## Project memory
 

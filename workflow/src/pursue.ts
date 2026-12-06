@@ -1,0 +1,272 @@
+#!/usr/bin/env bun
+/**
+ * pursue.ts — the goal engine: run until the goal's checks pass, or the budget says stop.
+ *
+ * Hermes's engine judges with a model after every turn. Harbor does not need that: the goal's `CHECK:` commands are
+ * the judge, and they run before any slice, after every slice, and at the end. A model that says "looks done" is a
+ * vibe; `scripts/measure.sh --min 2.0` exiting 0 is evidence.
+ *
+ * What this adds over `run` and `watch`:
+ *   · the unit of progress is the *goal*, not the queue — it keeps picking the next eligible slice until the checks
+ *     pass, the budget runs out, or a run fails;
+ *   · checks gate the loop in both directions: a passing check before any work means the goal is already done;
+ *   · `WAIT UNTIL:` parks instead of burning a run on a closed GPU window;
+ *   · stopping is recorded: `goal done` (with the check output as evidence) or a budget line in MEMORY.md.
+ *
+ *   harbor pursue [--repo DIR] [--max-runs 6] [--profile AGENT] [--recipe NAME] [--dry-run] [--json]
+ *
+ * Exit: 0 goal met · 1 budget exhausted / run failed · 2 usage or no usable goal.
+ */
+
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { join, resolve } from "node:path";
+import { GOAL_FILE, checksOf, markAchieved, parseGoal, readGoal, readState, waitUntilOf } from "./goal.ts";
+import { appendMemory } from "./memory.ts";
+import { pickGate } from "./recipe.ts";
+import { judgeLocal, judge as judgeQueue, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
+import { readdir } from "node:fs/promises";
+
+const HERE = new URL(".", import.meta.url).pathname;
+const ROOT = resolve(HERE, "../..");
+const RUN = join(ROOT, "workflow/src/run.ts");
+
+export interface CheckOutcome {
+  cmd: string;
+  exit: number;
+  ms: number;
+  tail: string;
+}
+
+export interface PursueOpts {
+  repo: string;
+  maxRuns?: number;
+  profile?: string;
+  recipe?: string;
+  dryRun?: boolean;
+  /** Stub/script agent, passed through to `run --agent`. Used to exercise the loop without a model. */
+  agent?: string;
+  /** Injected for tests: run one slice, resolve to its exit code. */
+  runSlice?: (slice: string) => Promise<number>;
+  /** Injected for tests: list eligible slice paths, best first. */
+  nextSlices?: () => Promise<string[]>;
+  /** Injected for tests: clock. */
+  now?: () => number;
+  log?: (line: string) => void;
+}
+
+export type StopReason = "met" | "budget" | "run-failed" | "no-queue" | "no-goal" | "no-checks";
+
+export interface PursueResult {
+  status: "done" | "stopped";
+  reason: StopReason;
+  runs: number;
+  checks: CheckOutcome[];
+  evidence?: string;
+  message: string;
+}
+
+/** Run one shell check from the repo root. Bounded output, bounded time — a check is a sentence, not a log. */
+export async function runCheck(repo: string, cmd: string, timeoutSec = 900): Promise<CheckOutcome> {
+  const t0 = performance.now();
+  return await new Promise<CheckOutcome>((done) => {
+    const proc = spawn("bash", ["-c", cmd], {
+      cwd: repo,
+      env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}`, CI: "1", FORCE_COLOR: "0" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    const cap = (buf: Buffer) => {
+      out += buf.toString();
+      if (out.length > 20_000) out = out.slice(-20_000);
+    };
+    proc.stdout.on("data", cap);
+    proc.stderr.on("data", cap);
+    const timer = setTimeout(() => proc.kill("SIGKILL"), timeoutSec * 1000);
+    proc.on("close", (code) => {
+      clearTimeout(timer);
+      const lines = out.split("\n").map((l) => l.trimEnd()).filter(Boolean);
+      done({ cmd, exit: code ?? -1, ms: Math.round(performance.now() - t0), tail: lines.slice(-15).join("\n") });
+    });
+  });
+}
+
+async function runChecks(repo: string, checks: string[]): Promise<CheckOutcome[]> {
+  const out: CheckOutcome[] = [];
+  for (const cmd of checks) {
+    const r = await runCheck(repo, cmd);
+    out.push(r);
+    if (r.exit !== 0) break; // a failing check is the answer; running the rest wastes the window
+  }
+  return out;
+}
+
+function evidenceOf(checks: CheckOutcome[]): string {
+  return checks.map((c) => `\`${c.cmd}\` exit ${c.exit} (${c.ms}ms)`).join(" · ");
+}
+
+/** Slices the queue considers runnable right now, best first. Same rules as `harbor intake`. */
+export async function eligibleSlices(repo: string): Promise<string[]> {
+  const dir = resolveTasksDir({ repo });
+  if (!existsSync(dir)) return [];
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".md")).sort();
+  const slices: Slice[] = [];
+  for (const f of files) {
+    const path = join(dir, f);
+    slices.push(parseSlice(f, await Bun.file(path).text()));
+  }
+  const eligible = slices
+    .filter((s) => judgeLocal(s) === null)
+    .filter((s) => judgeQueue(s, slices).eligible);
+  return eligible.map((s) => join(dir, s.file));
+}
+
+export async function pursue(opts: PursueOpts): Promise<PursueResult> {
+  const repo = resolve(opts.repo);
+  const log = opts.log ?? ((l: string) => console.log(l));
+  const now = opts.now ?? (() => Date.now());
+  const maxRuns = opts.maxRuns ?? 6;
+
+  const text = await readGoal(repo);
+  if (!text) {
+    return { status: "stopped", reason: "no-goal", runs: 0, checks: [], message: `no ${GOAL_FILE} in ${repo}` };
+  }
+  const state = await readState(repo);
+  if (state?.status !== "active") {
+    return {
+      status: "stopped",
+      reason: "no-goal",
+      runs: 0,
+      checks: [],
+      message: `goal is ${state?.status ?? "unset"} — nothing to pursue`,
+    };
+  }
+
+  const checks = checksOf(text);
+  if (!checks.length) {
+    return {
+      status: "stopped",
+      reason: "no-checks",
+      runs: 0,
+      checks: [],
+      message:
+        "goal has no checks, so there is nothing deterministic to stop on. Add `CHECK: <command>` lines (or a `## Checks` block) — the engine will not let a model decide when the work is done.",
+    };
+  }
+
+  // Park instead of burning a run inside a closed window.
+  const until = waitUntilOf(text);
+  if (until && until > now()) {
+    const mins = Math.ceil((until - now()) / 60_000);
+    log(`→ waiting ${mins}m until ${new Date(until).toISOString()} (WAIT UNTIL in ${GOAL_FILE})`);
+    if (!opts.dryRun) await new Promise((r) => setTimeout(r, Math.min(until - now(), 6 * 3600_000)));
+  }
+
+  const runSlice =
+    opts.runSlice ??
+    (async (slice: string) => {
+      const recipe = opts.recipe ?? (await pickGate(repo)) ?? "";
+      const args = ["run.ts", "--repo", repo, "--slice", slice];
+      if (recipe) args.push("--recipe", recipe);
+      if (opts.profile) args.push("--profile", opts.profile);
+      if (opts.agent) args.push("--agent", opts.agent);
+      if (opts.dryRun) args.push("--dry-run");
+      const proc = spawn("bun", [RUN, ...args.slice(1)], { cwd: ROOT, stdio: "inherit", env: process.env });
+      return await new Promise<number>((r) => proc.on("close", (c) => r(c ?? 1)));
+    });
+  const nextSlices = opts.nextSlices ?? (() => eligibleSlices(repo));
+
+  let runs = 0;
+  let lastChecks: CheckOutcome[] = [];
+
+  for (let i = 0; i < maxRuns; i++) {
+    log(`\n── pursue ${i + 1}/${maxRuns} · ${parseGoal(text).title}`);
+    lastChecks = await runChecks(repo, checks);
+    for (const c of lastChecks) log(`   ${c.exit === 0 ? "✓" : "✗"} check: ${c.cmd} (${c.ms}ms)`);
+    if (lastChecks.every((c) => c.exit === 0)) {
+      const evidence = evidenceOf(lastChecks);
+      await markAchieved(repo, `checks passed: ${evidence}`, { by: "harbor pursue" });
+      return {
+        status: "done",
+        reason: "met",
+        runs,
+        checks: lastChecks,
+        evidence,
+        message: `goal met — ${evidence}`,
+      };
+    }
+    if (opts.dryRun) {
+      log("   (dry-run: not running a slice)");
+      break;
+    }
+
+    const queue = await nextSlices();
+    if (!queue.length) {
+      await appendMemory(repo, "questions", `pursue: goal is not met and the queue is empty — add a slice that moves it (${evidenceOf(lastChecks)})`, {
+        by: "harbor",
+      });
+      return {
+        status: "stopped",
+        reason: "no-queue",
+        runs,
+        checks: lastChecks,
+        message: `stopped: no eligible slice. Failing check: ${lastChecks.find((c) => c.exit !== 0)?.cmd ?? "?"}`,
+      };
+    }
+
+    const slice = queue[0]!;
+    log(`→ slice: ${slice}`);
+    runs++;
+    const exit = await runSlice(slice);
+    if (exit !== 0) {
+      return {
+        status: "stopped",
+        reason: "run-failed",
+        runs,
+        checks: lastChecks,
+        message: `stopped: ${slice} did not pass its gate (exit ${exit}); the goal is not met`,
+      };
+    }
+  }
+
+  const failing = lastChecks.find((c) => c.exit !== 0);
+  await appendMemory(
+    repo,
+    "questions",
+    `pursue: budget exhausted after ${runs} run(s) — still failing: ${failing ? `\`${failing.cmd}\` (exit ${failing.exit})` : "nothing re-checked"}`,
+    { by: "harbor" },
+  );
+  return {
+    status: "stopped",
+    reason: "budget",
+    runs,
+    checks: lastChecks,
+    message: `stopped: ${runs} run(s) used, goal still not met${failing ? ` — \`${failing.cmd}\` exits ${failing.exit}` : ""}`,
+  };
+}
+
+/* -------------------------------------------------------------------- CLI */
+
+function argOf(argv: string[], name: string): string | undefined {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
+
+if (import.meta.main) {
+  const argv = Bun.argv.slice(2);
+  const json = argv.includes("--json");
+  const repo = resolve(argOf(argv, "--repo") ?? process.cwd());
+  const maxRuns = Number(argOf(argv, "--max-runs") ?? "6") || 6;
+  const res = await pursue({
+    repo,
+    maxRuns,
+    profile: argOf(argv, "--profile"),
+    recipe: argOf(argv, "--recipe"),
+    agent: argOf(argv, "--agent"),
+    dryRun: argv.includes("--dry-run"),
+    ...(json ? { log: (l: string) => process.stderr.write(`${l}\n`) } : {}),
+  });
+  if (json) console.log(JSON.stringify(res, null, 2));
+  else console.log(`\n${res.status.toUpperCase()} — ${res.message}`);
+  process.exit(res.status === "done" ? 0 : 1);
+}

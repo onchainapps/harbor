@@ -98,6 +98,56 @@ export function parseGoal(text: string): ParsedGoal {
   return { title: titleOf(text), doneWhen: doneWhenOf(text), sections: sectionsOf(text) };
 }
 
+/**
+ * The goal's checks: shell commands that decide "done" deterministically.
+ *
+ * The engine refuses to guess with a model when a command can answer. Two accepted shapes:
+ *
+ *   CHECK: bun test                       (one-liners, repeatable)
+ *   ## Checks                             (a block)
+ *   - `bun test`
+ *   - scripts/measure.sh --min 2.0
+ */
+export function checksOf(text: string): string[] {
+  const out: string[] = [];
+  const clean = (line: string) =>
+    line
+      .replace(/^[-*]\s+/, "")
+      .replace(/^`|`$/g, "")
+      .replace(/^\$\s+/, "")
+      .trim();
+
+  for (const m of text.matchAll(/^CHECK(?:S)?\s*:\s*(.+)$/gim)) {
+    const cmd = clean(m[1]!);
+    if (cmd) out.push(cmd);
+  }
+
+  const heading = /^(?:##\s+Checks\b[^\n]*|CHECKS(?: AND EVIDENCE)?\s*(?:\([^)]*\))?\s*:)\s*$/im.exec(text);
+  if (heading) {
+    const body = text.slice((heading.index ?? 0) + heading[0].length);
+    const next =
+      body.search(/\n#{1,6}\s/) >= 0
+        ? body.search(/\n#{1,6}\s/)
+        : body.search(/\n[A-Z][A-Z0-9 ()/_-]{2,}?\s*:?\s*\n/);
+    const block = next >= 0 ? body.slice(0, next) : body;
+    for (const line of block.split("\n")) {
+      const t = line.trim();
+      if (!t || !/^[-*]\s+|^\$ /.test(t)) continue;
+      const cmd = clean(t);
+      if (cmd) out.push(cmd);
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** `WAIT UNTIL: 2026-12-06T02:00:00Z` — the engine parks instead of burning a run on a closed GPU window. */
+export function waitUntilOf(text: string): number | null {
+  const m = /^WAIT UNTIL\s*:\s*(.+)$/im.exec(text);
+  if (!m) return null;
+  const ts = Date.parse(m[1]!.trim());
+  return Number.isFinite(ts) ? ts : null;
+}
+
 /* ------------------------------------------------------------------ state */
 
 export function goalPath(repo: string): string {
@@ -290,22 +340,28 @@ if (import.meta.main) {
     const force = argv.includes("--force");
     const inline = argOf(argv, "--text");
     const fromSlice = argOf(argv, "--slice");
+    // The child runs with cwd=ROOT; resolve a relative input against where the caller typed it, then against the repo
+    // (a goal file usually lives in it) — never silently against the harbor checkout.
+    const callerCwd = process.env.HARBOR_CWD ?? process.cwd();
+    const resolveInput = (p: string): string => {
+      if (p.startsWith("/") || p.startsWith("~")) return p.replace(/^~/, process.env.HOME ?? "~");
+      const fromCaller = resolve(callerCwd, p);
+      return existsSync(fromCaller) ? fromCaller : resolve(repo, p);
+    };
     let text: string | null = inline ?? null;
     if (!text && fromSlice) {
-      const slicePath = resolve(fromSlice);
+      const slicePath = resolveInput(fromSlice);
       if (!existsSync(slicePath)) fail(`slice does not exist: ${slicePath}`);
       text = goalFromSlice(await readFile(slicePath, "utf8"));
       if (!text) fail(`no goal found in ${slicePath} — expected a \`GOAL:\` first line or a \`## Goal\` section`);
     }
     if (!text) {
       const src = positionals[0];
-      if (!src) {
+      if (!src || src === "-") {
         // stdin, so a long paste (or a heredoc) is the normal path rather than an argument-length gamble.
         text = await new Response(Bun.stdin.stream()).text();
-      } else if (src === "-") {
-        text = await new Response(Bun.stdin.stream()).text();
       } else {
-        const p = resolve(src);
+        const p = resolveInput(src);
         if (!existsSync(p)) fail(`no such file: ${p} (use - for stdin)`);
         text = await readFile(p, "utf8");
       }
