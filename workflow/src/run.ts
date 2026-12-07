@@ -24,7 +24,7 @@ import { judgeLocal, parseSlice, section } from "./intake.ts";
 import { loadRecipe, pickGate } from "./recipe.ts";
 import { fetchResearch, summariseSources } from "./research.ts";
 import { runKey } from "./paths.ts";
-import { runReview } from "./review.ts";
+import { runReview, shouldReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
 import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
@@ -62,6 +62,10 @@ interface Opts {
   researchAgents: number;
   /** Set/refresh the standing goal from a file (or `-` for stdin) as part of the run. */
   goal: string;
+  /** Skip the reviewer even when the diff touches code. */
+  noReview: boolean;
+  /** Review even a docs-only diff. */
+  reviewAll: boolean;
 }
 
 function parse(): Opts {
@@ -98,6 +102,8 @@ function parse(): Opts {
     agent: argv.includes("--agent") ? (arg("--agent") ?? "") : "",
     researchAgents: Number(arg("--research-agents") ?? "0") || 0,
     goal: arg("--goal") ?? "",
+    noReview: argv.includes("--no-review"),
+    reviewAll: argv.includes("--review"),
   };
 }
 
@@ -213,7 +219,9 @@ async function main(): Promise<number> {
   let skills: string[] = [];
   let agentSandbox: "none" | "bwrap" = "none";
   let memoryRewritten = 0;
-  let wantReview = false;
+  // Review defaults ON: an agent that writes code gets a second reader that did not write it. `review: false` in the
+  // recipe and `--no-review` are the only opt-outs; a docs-only diff is skipped unless `review: true` or `--review`.
+  let wantReview: boolean | undefined = undefined;
   let recipeResearchNotes = 0;
   let testsFirst = false;
   let testCmd = "";
@@ -227,7 +235,7 @@ async function main(): Promise<number> {
       bootstrap = r.bootstrap ?? [];
       skills = r.skills ?? [];
       agentSandbox = r.agentSandbox ?? "none";
-      wantReview = r.review === true;
+      wantReview = r.review;
       recipeResearchNotes = r.researchNotes ?? 0;
       testsFirst = r.testsFirst === true;
       testCmd = r.testCmd ?? "";
@@ -739,20 +747,51 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
 
   // 4b. Adversarial review — read-only: it reads the diff as text, gets no checkout, and cannot write. A gate says
   // "it compiles and the tests pass"; this asks whether a maintainer would merge it. A rejection opens nothing.
-  if (verdict === "pass" && wantReview && !o.dryRun) {
-    const rv = await runReview({
-      repo: o.repo,
-      base: baseSha,
-      head: branch,
-      sliceText,
-      agentCmd: o.agent || undefined,
-      profile: o.profile || undefined,
+  // Default ON for any diff that touches code: the agent that wrote it does not get to be its own reader.
+  if (verdict === "pass" && !o.dryRun) {
+    // The agent usually leaves its work uncommitted, and the reviewer reads the *branch* — without this the diff it
+    // sees is only the memory commit, so a code change is reported as "docs/config only". Commit first, review second.
+    if ((await out(wt, ["git", "status", "--porcelain"])).text) {
+      await sh(wt, ["git", "add", "-A"]);
+      await shCaptured(
+        wt,
+        ["git", "commit", "-m", `night/${slug}: work from the run (agent left it uncommitted)`],
+        {
+          GIT_AUTHOR_NAME: "harbor-runner",
+          GIT_AUTHOR_EMAIL: "harbor-runner@agent.local",
+          GIT_COMMITTER_NAME: "harbor-runner",
+          GIT_COMMITTER_EMAIL: "harbor-runner@agent.local",
+        },
+      );
+    }
+    const changed = (await out(o.repo, ["git", "diff", "--name-only", `${baseSha}..${branch}`])).text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const decision = shouldReview({
+      recipeReview: wantReview,
+      files: changed,
+      force: o.reviewAll,
+      disabled: o.noReview,
     });
-    log(`→ review: ${rv.verdict} · ${rv.diffBytes} bytes${rv.truncated ? " (truncated)" : ""} · ${rv.ms}ms`);
-    for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
-    if (rv.verdict !== "merge") {
-      verdict = "fail";
-      status = `review-${rv.verdict}`;
+    if (!decision.review) {
+      log(`→ review: skipped (${decision.why})`);
+    } else {
+      log(`→ review: ${decision.why}`);
+      const rv = await runReview({
+        repo: o.repo,
+        base: baseSha,
+        head: branch,
+        sliceText,
+        agentCmd: o.agent || undefined,
+        profile: o.profile || undefined,
+      });
+      log(`→ review: ${rv.verdict} · ${rv.diffBytes} bytes${rv.truncated ? " (truncated)" : ""} · ${rv.ms}ms`);
+      for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
+      if (rv.verdict !== "merge") {
+        verdict = "fail";
+        status = `review-${rv.verdict}`;
+      }
     }
   }
 

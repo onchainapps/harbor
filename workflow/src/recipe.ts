@@ -68,8 +68,9 @@ export interface Recipe {
    */
   agentSandbox?: "none" | "bwrap";
   /**
-   * Run a read-only adversarial review on the branch before the loop opens a PR. A gate proves it compiles; this
-   * asks whether a maintainer would merge it. Rejection keeps the branch and opens nothing.
+   * Adversarial review on the branch before the loop opens a PR. **On by default** for any diff that touches code —
+   * the agent that wrote it does not get to be its own reader. `false` opts out; a docs-only diff is skipped unless
+   * this is `true` or the run passes `--review`.
    */
   review?: boolean;
   /**

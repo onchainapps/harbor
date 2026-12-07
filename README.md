@@ -49,7 +49,7 @@ harbor init --repo <path> [--name slug] # write a recipe for a repo you have nev
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
 harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
-harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run]
+harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--review|--no-review]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
 harbor skills add <url> | sync [--check] | list | remove <name>
@@ -94,7 +94,7 @@ the frontier belongs on the one screen a session always reads.
 | `leases` | resources the gate must own exclusively: `port:5173`, `gpu:0-3`, `container:name`. `port:` is verified against the machine; the rest coordinate harbor runs only. Conflict → `blocked`, naming the holder |
 | `sandbox` | `"bwrap"` — run each gate **step** with a read-only root and the worktree writable |
 | `agentSandbox` | `"bwrap"` — same for the **agent**: read-only root, `~/.hermes` + caches bound, worktree writable, network. Everything else in `$HOME` stays read-only |
-| `review` | `true` — read-only adversarial review before any PR. `VERDICT: merge` proceeds; `reject` keeps the branch and opens nothing |
+| `review` | **default on for any diff touching code** — a read-only reviewer that did not write it. `false` opts out; a docs-only diff is skipped unless `true` or `run --review` |
 | `researchNotes` | summariser agents over the slice's `## Research` sources, in parallel (0 = off) |
 | `testsFirst` | two-author slice: an author writes the tests (peer-reviewed, proven red), a second agent implements until they pass |
 | `testCmd` | command that runs the tests — used for the red check. Required with `testsFirst` |

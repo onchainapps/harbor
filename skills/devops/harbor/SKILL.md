@@ -97,6 +97,14 @@ Every `run` puts a bounded copy in the prompt with the standing orders. Close it
 slice per budget unit, `WAIT UNTIL:` parks the loop. If the goal has no checks, pursue refuses — write the DONE WHEN
 as commands first, then pursue.
 
+## Review comes first
+
+Every run whose diff touches **code** is reviewed by a second agent that did not write it — read-only, diff as text,
+`VERDICT: merge` or `VERDICT: reject`, no checkout and no edits. It is on by default; `review: false` in the recipe or
+`--no-review` is the only way off, and a docs-only diff is skipped unless `review: true` or `--review`. A rejection
+fails the run and opens nothing. `merge --policy reviewed` (the default) also refuses to merge a branch with no review
+record, so the review cannot be skipped by accident.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment
