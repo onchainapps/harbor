@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pendingBranches, reviewPending, runReview } from "./review.ts";
+import { pendingBranches, reviewPending, runReview, shouldReview } from "./review.ts";
 
 let dir = "";
 let repo = "";
@@ -103,5 +103,36 @@ describe("reviewing the backlog", () => {
   test("pendingBranches finds night/* ahead of trunk", async () => {
     const pending = await pendingBranches(repo, "main");
     expect(pending).toContain("night/01-x");
+  });
+});
+
+describe("who gets reviewed", () => {
+  test("code gets a reviewer by default — no recipe field required", () => {
+    const d = shouldReview({ files: ["workflow/src/run.ts"] });
+    expect(d.review).toBe(true);
+    expect(d.why).toContain("code file");
+  });
+
+  test("docs and config alone do not spend a reviewer", () => {
+    expect(shouldReview({ files: ["README.md", "docs/x.png", "package.json"] }).review).toBe(false);
+  });
+
+  test("a recipe can ask for docs to be reviewed anyway, or opt out of code", () => {
+    expect(shouldReview({ recipeReview: true, files: ["README.md"] }).review).toBe(true);
+    expect(shouldReview({ recipeReview: false, files: ["workflow/src/run.ts"] }).review).toBe(false);
+  });
+
+  test("--no-review beats code, --review beats docs", () => {
+    expect(shouldReview({ disabled: true, files: ["a.ts"] }).review).toBe(false);
+    expect(shouldReview({ force: true, files: ["README.md"] }).review).toBe(true);
+  });
+
+  test("an empty diff is not a review", () => {
+    expect(shouldReview({ files: [] }).review).toBe(false);
+  });
+
+  test("extension-less scripts under src/ or scripts/ count as code", () => {
+    expect(shouldReview({ files: ["scripts/measure"] }).review).toBe(true);
+    expect(shouldReview({ files: ["Makefile"] }).review).toBe(false);
   });
 });

@@ -46,6 +46,49 @@ async function git(repo: string, args: string[]): Promise<{ code: number; out: s
   return { code: await p.exited, out: `${o}${e}`.trim() };
 }
 
+/** Binary-ish artifacts and docs are not code: a reviewer reading a markdown-only diff is a wasted model call. */
+const CODE_EXT = new Set([
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts",
+  ".py", ".rs", ".go", ".java", ".kt", ".kts", ".scala", ".rb", ".php", ".cs", ".fs",
+  ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".swift", ".zig", ".nim",
+  ".sh", ".bash", ".zsh", ".fish", ".ps1", ".lua", ".pl", ".ex", ".exs", ".erl", ".hs", ".ml",
+  ".sql", ".sol", ".move", ".cairo", ".wat", ".wasm",
+  ".vue", ".svelte", ".astro", ".glsl", ".wgsl", ".hlsl",
+]);
+
+export function isCodeFile(path: string): boolean {
+  const p = path.trim().toLowerCase();
+  if (!p) return false;
+  // A file with no extension is code when it lives in a source-ish place (`bin/`, `scripts/`) or is executable-looking.
+  const dot = p.lastIndexOf(".");
+  const slash = p.lastIndexOf("/");
+  if (dot < 0 || dot < slash) return /(^|\/)(src|lib|app|bin|scripts|workflow\/src)\//.test(p);
+  return CODE_EXT.has(p.slice(dot));
+}
+
+/**
+ * Decide whether this diff gets a reviewer.
+ *
+ * The rule is "an agent that writes code gets reviewed by an agent that did not", so the default is on and the only
+ * things that turn it off are explicit: `review: false` in the recipe, `--no-review`, or a diff that touches no code.
+ * `--review` forces it either way (a policy change or a docs-only slice can still want a second opinion).
+ */
+export function shouldReview(opts: {
+  recipeReview?: boolean;
+  files: string[];
+  force?: boolean;
+  disabled?: boolean;
+}): { review: boolean; why: string } {
+  if (opts.disabled) return { review: false, why: "--no-review" };
+  if (opts.force) return { review: true, why: "forced by --review" };
+  if (opts.recipeReview === false) return { review: false, why: "recipe sets review: false" };
+  if (!opts.files.length) return { review: false, why: "empty diff" };
+  const code = opts.files.filter(isCodeFile);
+  if (code.length) return { review: true, why: `${code.length} code file(s): ${code.slice(0, 3).join(", ")}` };
+  if (opts.recipeReview === true) return { review: true, why: "recipe sets review: true (docs-only diff)" };
+  return { review: false, why: `docs/config only: ${opts.files.slice(0, 3).join(", ")}` };
+}
+
 const RUBRIC = `You are reviewing a change you did not write, for a project that merges by human judgement.
 
 Answer with exactly one line of the form:

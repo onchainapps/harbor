@@ -11,6 +11,37 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.28.0] — 2026-12-06
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`. **A reviewer now runs by
+default on any diff that touches code** — expect one extra model call per code slice. Add `"review": false` to a recipe
+that must not pay it, or pass `--no-review` per run.
+
+### Changed
+
+- **Review is on by default, and it is scoped to code.** `review` used to be opt-in per recipe, so the default was that
+  an agent's code shipped with no second reader. Now any run whose diff touches a code file (or an extension-less
+  script under `src/`, `bin/`, `scripts/`) gets a reviewer agent that did not write it: read-only, diff as text,
+  `VERDICT: merge|reject`, no checkout, no edits.
+
+  | situation | reviewed? |
+  |---|---|
+  | code changed, recipe says nothing | **yes** (the new default) |
+  | docs/config only | no — unless `review: true` or `run --review` |
+  | recipe says `review: false`, or `run --no-review` | no |
+  | recipe says `review: true` | yes, even docs-only |
+
+  `merge --policy reviewed` (the default) already refuses a branch with no review record, so the two halves now line up:
+  the loop reviews code, and the merge path will not skip it.
+
+  The decision is a pure function (`shouldReview` in `review.ts`) with the reason logged on every run
+  (`→ review: skipped (docs/config only: README.md)` / `→ review: 2 code file(s): …`), so a skip is never silent.
+
+### Tests
+
+- 6 new: code reviewed by default, docs skipped, recipe `true`/`false` override, `--no-review`/`--review`, empty diff,
+  extension-less scripts. 158 tests total.
+
 ## [0.27.0] — 2026-12-06
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
