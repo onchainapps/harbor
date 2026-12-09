@@ -1,0 +1,35 @@
+{
+  "name": "radiance-dfly2-r25",
+  "repo": "/home/don/llms/research/radiance-r25m",
+  "base": "night/16-r25-merge",
+  "protect": [
+    "core/sched/",
+    "libr4d/r4d_rows.cpp",
+    "scripts/gate/",
+    "workflow/recipes/"
+  ],
+  "bootstrap": [],
+  "notes": "The radiance-dfly2 gate, retargeted at the v2.5.0 + DFly2 merge tree. Same bars as the n15 recipe: DFly2 acceptance >=55 accepted in a 128-token run, <=72 steps, >=10 multi-accept steps, 0 E lines; then the trunk regression with drafting off. Steps 2-3 need four free GPUs: take :8010 down first and restore it after (the scripts do not touch the daily).",
+  "steps": [
+    {
+      "id": "build-arch",
+      "cmd": "cmake --build build --target deepseek41 -j8",
+      "timeoutSec": 600
+    },
+    {
+      "id": "dfly2-acceptance",
+      "cmd": "BD=$PWD/build bash scripts/gate/dfly2_sweep.sh",
+      "timeoutSec": 900
+    },
+    {
+      "id": "trunk-regression",
+      "cmd": "BD=$PWD/build bash scripts/gate/trunk_nospec.sh",
+      "timeoutSec": 900
+    }
+  ],
+  "leases": [
+    "gpu:0-3",
+    "port:8011",
+    "container:dfly2-b6-shexpfix.rad"
+  ]
+}

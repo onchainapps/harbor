@@ -1,0 +1,12 @@
+{
+  "name": "rebase-260",
+  "repo": "/home/don/llms/research/rebase-260",
+  "base": "rebase-260-arch",
+  "primary": true,
+  "notes": "2.6.0 base: our arch + libr4d compile, the deepseek41 test baseline holds at 39, and the slice leaves the written probe findings",
+  "steps": [
+    { "id": "build", "cmd": "cd /home/don/llms/research/rebase-260 && cmake --build build -j8 --target deepseek41 libr4d" },
+    { "id": "tests", "cmd": "cd /home/don/llms/research/rebase-260 && ./build/tests/deepseek41_test 2>&1 | tail -1 | grep -q '39 failure'" },
+    { "id": "probe-notes", "cmd": "grep -q 'MoeQ' /home/don/llms/research/rebase-260/reference/moeq-iq-probe.md" }
+  ]
+}

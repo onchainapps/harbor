@@ -1,0 +1,11 @@
+{
+  "name": "r270",
+  "repo": "/home/don/llms/research/r270",
+  "base": "main",
+  "primary": true,
+  "notes": "2.7.0 daily tree: the engine binary the daily boots, plus the scheduler suite that the admission patch touches. Booting the GPUs is a separate window; this gate is build + sched_test.",
+  "steps": [
+    { "id": "build", "cmd": "cd /home/don/llms/research/r270 && cmake --build build -j8 --target radiance sched_test > /tmp/r270-gate-build.log 2>&1 || { grep -m5 'error:' /tmp/r270-gate-build.log; exit 1; }" },
+    { "id": "sched-test", "cmd": "cd /home/don/llms/research/r270 && ./build/tests/sched_test 2>&1 | tail -1" }
+  ]
+}

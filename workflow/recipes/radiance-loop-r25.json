@@ -1,0 +1,30 @@
+{
+  "name": "radiance-loop-r25",
+  "repo": "/home/don/llms/research/radiance-r25m",
+  "base": "night/16-r25-merge",
+  "protect": [
+    "core/sched/",
+    "libr4d/r4d_rows.cpp",
+    "scripts/gate/",
+    "workflow/recipes/"
+  ],
+  "bootstrap": [],
+  "notes": "Loop-depth gate. M1 bar: re-running layers 24..35 (RADIANCE_LOOP_T=2) must cost under 1.4x decode against T=1 on the same container. M1 passed at 1.28x on 2026-12-06; this gate keeps that honest as M1b/M2/M3 land. Coherence and adapter quality are separate gates added later.",
+  "steps": [
+    {
+      "id": "build-arch",
+      "cmd": "cmake --build build --target deepseek41 -j8",
+      "timeoutSec": 600
+    },
+    {
+      "id": "loop-cost",
+      "cmd": "BD=$PWD/build bash scripts/gate/loop_cost.sh",
+      "timeoutSec": 1800
+    }
+  ],
+  "leases": [
+    "gpu:0-3",
+    "port:8011",
+    "container:dfly2-b6-shexpfix.rad"
+  ]
+}
