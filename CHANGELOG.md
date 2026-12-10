@@ -11,6 +11,39 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.31.0] — 2026-12-07
+
+**Action for consumers:** `harbor upgrade`, then reinstall skills as usual. `bun run dashboard:build && bun run dashboard`
+is optional — the CLI is unchanged.
+
+### Added
+
+- **A dashboard — Solid + Vite, served by Bun.** `dashboard/` reads the artifacts harbor already writes and shows what
+  the gate said, what the loop did and what is queued. One read-only API (`/api/state`), no mutations: a dashboard
+  button that merges is how a verification workflow stops being one.
+
+  | panel | source |
+  |---|---|
+  | Gate + steps (PASS/FAIL, digest, per-step ms) | newest `.harbor/evidence/*.json` for this repo |
+  | Pass rate, history sparkline | last 12 verdicts |
+  | Runs 24h, ledger table | `runs.jsonl` |
+  | Queue | `tasks/*.md` |
+  | Goal (checks, status, kanban card) | `GOAL.md` + `.harbor/goal.state.json` |
+  | Reviews split + latest | `.harbor/reviews/*.json` |
+  | Open questions | `MEMORY.md` |
+
+  Layout follows the ReactBits dashboard patterns — service-health board with per-step status, metric cards with
+  sparklines, ops-style activity feed, detail drawer on a verdict — reimplemented in Solid with hand-written CSS (no
+  component library, no Tailwind). Tabs live in the URL hash (`#Runs`) so a view can be linked and screenshotted.
+  `bun run dashboard:build` builds once; `bun run dashboard` serves `dist/` + API on 8788.
+
+### Fixed
+
+- Evidence selection ignored the repo: the dashboard's gate card could show a *test fixture's* verdict (a throwaway
+  repo from `guard.test.ts`). It now filters `verdict.repo` to the harbor checkout.
+- `MEMORY.md` section parsing used `$` inside a multiline lookahead, which matches end-of-line — the open-questions
+  panel was always empty. Replaced with explicit line scanning.
+
 ## [0.30.0] — 2026-12-07
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.
