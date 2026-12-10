@@ -1,0 +1,431 @@
+SOURCE: https://en.wikipedia.org/wiki/Mutation_testing
+STATUS: 200
+CHARS: 22809
+
+Mutation testing - Wikipedia
+
+Jump to content
+
+From Wikipedia, the free encyclopedia
+
+Method of software testing
+
+"Mutation analysis" redirects here. For the biological term, see Gene mutation analysis .
+
+Mutation testing (or mutation analysis or program mutation ) is used to design new software tests and evaluate the quality of existing software tests. Mutation testing involves making small changes to the program being tested. [ 1 ] Each changed version is called a mutant . A test detects, and therefore rejects, a mutant upon test failure –– failure indicating that the test successfully discerned that the behaviour of the mutant differs from the behaviour of the original code. Rejection is called killing the mutant. The value of a test suite is measured by the percentage of mutants that it kills. The test suite can then be improved by adding new tests designed to kill additional mutants. [ 2 ]
+
+Mutant creation is done using well-defined mutation operators that either mimic typical programming errors (such as using the wrong operator or variable name) or force the creation of valuable tests (such as dividing each expression by zero).
+
+Mutation testing is a form of white-box testing . [ 3 ] [ 4 ] Its purpose is to help the tester develop effective regression tests by locating weaknesses in the test data used to test the program and discovering sections of the tested program's code that are seldom or never accessed during execution .
+
+## Introduction
+
+[ edit ]
+
+Most of this article is about "program mutation", in which the program is modified. A more general definition of mutation analysis is using well-defined rules defined on syntactic structures to make systematic changes to software artifacts. [ 5 ] Mutation analysis has been applied to other problems, but is usually applied to testing. So mutation testing is defined as using mutation analysis to design new software tests or to evaluate existing software tests. [ 5 ] Thus, mutation analysis and testing can be applied to design models, specifications, databases, tests, XML, and other types of software artifacts, although program mutation is the most common. [ 6 ]
+
+## Overview
+
+[ edit ]
+
+Tests can be created to verify the correctness of the implementation of a given software system , but the creation of tests still poses the question of whether the tests are correct and sufficiently cover the requirements associated with the implementation. [ 7 ] (This technological problem is itself an instance of a deeper philosophical problem named " Quis custodiet ipsos custodes? " ["Who will guard the guards?"].)
+
+The idea behind mutation testing is that the program being tested works as intended, so if a mutant is introduced and functionality changes this means a bug is introduced, which the tests should then find. In this way, the tests are tested. If a mutant is not detected by the test suite, this typically indicates that the test suite is unable to locate the faults represented by the mutant, but it can also indicate that the mutation introduces no faults. That is, the mutation is a valid change, one that either produces a desired result or one that does not affect functionality. One (common) way a mutant can be valid is that the code that has been changed is "dead code" that is never executed.
+
+For mutation testing to function at scale, a large number of mutants are usually introduced, leading to the compilation and execution of an extremely large number of copies of the program. This problem of the expense of mutation testing had reduced its practical use as a method of software testing. However, the increased use of object-oriented programming languages and unit testing frameworks has led to the creation of mutation testing tools that test individual portions of an application.
+
+## Goals
+
+[ edit ]
+
+The goals of mutation testing are multiple:
+
+- identify weakly tested pieces of code (those for which mutants are not killed) [ 1 ]
+
+- identify weak tests (those that never kill mutants) [ 8 ]
+
+- compute the mutation score, [ 5 ] the mutation score is the number of mutants killed / total number of mutants.
+
+- learn about error propagation and state infection in the program
+
+## History
+
+[ edit ]
+
+Mutation testing was originally proposed by Richard Lipton as a student in 1971, [ 9 ] and first developed and published by DeMillo, Lipton and Sayward. [ 1 ] The first implementation of a mutation testing tool was by Timothy Budd as part of his PhD work (titled Mutation Analysis ) in 1980 from Yale University . [ 10 ]
+
+Recently [ when? ] , with the availability of massive computing power, there has been a resurgence of mutation analysis within the computer science community, and work has been done to define methods of applying mutation testing to object oriented programming languages and non-procedural languages such as XML , SMV , and finite-state machines .
+
+In 2004, a company called Certess Inc. (now part of Synopsys ) extended many of the principles into the hardware verification domain. Whereas mutation analysis only expects to detect a difference in the output produced, Certess extends this by verifying that a checker in the testbench will actually detect the difference. This extension means that all three stages of verification, namely: activation, propagation, and detection are evaluated. They called this functional qualification.
+
+Fuzzing can be considered to be a special case of mutation testing. In fuzzing, the messages or data exchanged inside communication interfaces (both inside and between software instances) are mutated to catch failures or differences in processing the data. Codenomicon [ 11 ] (2001) and Mu Dynamics (2005) evolved fuzzing concepts to a fully stateful mutation testing platform, complete with monitors for thoroughly exercising protocol implementations.
+
+## Mutation testing overview
+
+[ edit ]
+
+Mutation testing is based on two hypotheses. The first is the competent programmer hypothesis. This hypothesis states that competent programmers write programs that are close to being correct. [ 1 ] "Close" is intended to be based on behavior, not syntax. The second hypothesis is called the coupling effect . The coupling effect asserts that simple faults can cascade or couple to form other emergent faults. [ 12 ] [ 13 ]
+
+Subtle and important faults are also revealed by higher-order mutants, which further support the coupling effect. [ 14 ] [ 15 ] [ 8 ] [ 16 ] [ 17 ] Higher-order mutants are enabled by creating mutants with more than one mutation.
+
+Mutation testing is done by selecting a set of mutation operators and then applying them to the source program one at a time for each applicable piece of the source code. The result of applying one mutation operator to the program is called a mutant . If the test suite is able to detect the change (i.e., one of the tests fails), then the mutant is said to be killed .
+
+For example, consider the following C++ code fragment:
+
+```
+   if     (  a     &&     b  )     {
+       c     =     1  ;
+ }     else     {
+       c     =     0  ;
+ }
+```
+
+The condition mutation operator would replace && with || and produce the following mutant:
+
+```
+   if     (  a     ||     b  )     {
+       c     =     1  ;
+ }     else     {
+       c     =     0  ;
+ }
+```
+
+Now, for the test to kill this mutant, the following three conditions should be met:
+
+- A test must reach the mutated statement.
+
+- Test input data should infect the program state by causing different program states for the mutant and the original program. For example, a test with a = 1 and b = 0 would do this.
+
+- The incorrect program state (the value of 'c') must propagate to the program's output and be checked by the test.
+
+These conditions are collectively called the RIP model . [ 9 ]
+
+Weak mutation testing (or weak mutation coverage ) requires that only the first and second conditions are satisfied. Strong mutation testing requires that all three conditions are satisfied. Strong mutation is more powerful, since it ensures that the test suite can really catch the problems. Weak mutation is closely related to code coverage methods. It requires much less computing power to ensure that the test suite satisfies weak mutation testing than strong mutation testing.
+
+However, there are cases where it is not possible to find a test case that could kill this mutant. The resulting program is behaviorally equivalent to the original one. Such mutants are called equivalent mutants .
+
+Equivalent mutants detection is one of the biggest obstacles to practical usage of mutation testing. The effort needed to check if mutants are equivalent or not can be very high, even for small programs. [ 18 ] A 2014 systematic literature review of a wide range of approaches to overcome the Equivalent Mutant Problem [ 19 ] identified 17 relevant techniques (in 22 articles) and three categories of techniques: detecting (DEM); suggesting (SEM); and avoiding equivalent mutant generation (AEMG). The experiment indicated that Higher Order Mutation in general and JudyDiffOp strategy in particular provide a promising approach to the Equivalent Mutant Problem.
+
+In addition to equivalent mutants, there are subsumed mutants which are mutants that exist in the same source code location as another mutant, and are said to be "subsumed" by the other mutant. Subsumed mutants are not visible to a mutation testing tool, and do not contribute to coverage metrics. For example, let's say you have two mutants, A and B, that both change a line of code in the same way. Mutant A is tested first, and the result is that the code is not working correctly. Mutant B is then tested, and the result is the same as with mutant A. In this case, Mutant B is considered to be subsumed by Mutant A, since the result of testing Mutant B is the same as the result of testing Mutant A. Therefore, Mutant B does not need to be tested, as the result will be the same as Mutant A.
+
+## Mutation operators
+
+[ edit ]
+
+To make syntactic changes to a program, a mutation operator serves as a guideline that substitutes portions of the source code. Given that mutations depend on these operators, scholars have created a collection of mutation operators to accommodate different programming languages, like Java. The effectiveness of these mutation operators plays a pivotal role in mutation testing. [ 20 ]
+
+Many mutation operators have been explored by researchers. Here are some examples of mutation operators for imperative languages:
+
+- Statement deletion
+
+- Statement duplication or insertion, e.g. goto fail; [ 21 ]
+
+- Replacement of Boolean subexpressions with true and false
+
+- Replacement of some arithmetic operations with others, e.g. + with * , - with /
+
+- Replacement of some Boolean relations with others, e.g. > with >= , == and <=
+
+- Replacement of variables with others from the same scope (variable types must be compatible)
+
+- Remove method body. [ 22 ]
+
+These mutation operators are also called traditional mutation operators.
+There are also mutation operators for object-oriented languages, [ 23 ] for concurrent constructions, [ 24 ] complex objects like containers, [ 25 ] etc.
+
+### Types of mutation operators
+
+[ edit ]
+
+Operators for containers are called class-level mutation operators. Operators at the class level alter the program's structure by adding, removing, or changing the expressions being examined. Specific operators have been established for each category of changes. [ 20 ] For example, the muJava tool offers various class-level mutation operators such as Access Modifier Change, Type Cast Operator Insertion, and Type Cast Operator Deletion. Mutation operators have also been developed to perform security vulnerability testing of programs. [ 26 ]
+
+Apart from the class-level operators, MuJava also includes method-level mutation operators, referred to as traditional operators. These traditional operators are designed based on features commonly found in procedural languages. They carry out changes to statements by adding, substituting, or removing primitive operators. These operators fall into six categories: Arithmetic operators , Relational operator s, Conditional operators , Shift operators , Logical operators and Assignment operators . [ 20 ]
+
+## Types of mutation testing
+
+[ edit ]
+
+There are three types of mutation testing;
+
+### Statement mutation
+
+[ edit ]
+
+Statement mutation is a process where a block of code is intentionally modified by either deleting or copying certain statements. Moreover, it allows for the reordering of statements within the code block to generate various sequences. This technique is crucial in software testing as it helps identify potential weaknesses or errors in the code. By deliberately making changes to the code and observing how it behaves, developers can uncover hidden bugs or flaws that might go unnoticed during regular testing. [ 27 ] Statement mutation is like a diagnostic tool that provides insights into the code's robustness and resilience, helping programmers improve the overall quality and reliability of their software.
+
+For example, in the code snippet below, entire 'else' section is removed:
+
+```
+   function     checkCredentials  (  username  ,     password  )     {
+     if     (  username     ===     "admin"     &&     password     ===     "password"  )     {
+       return     true  ;
+     }
+ }
+```
+
+### Value mutation
+
+[ edit ]
+
+Value mutation occurs when modifications are made to parameter or constant values within the code. This typically involves adjusting the values by adding or subtracting 1, but it can also involve making more substantial changes to the values. The specific alterations made during value mutation include two main scenarios:
+
+Firstly, there's the transformation from a small value to a higher value. This entails replacing a small value in the code with a larger one. The purpose of this change is to assess how the code responds when it encounters larger inputs. It helps ensure that the code can accurately and efficiently process these larger values without encountering errors or unexpected issues.
+
+Conversely, the second scenario involves changing a higher value to a smaller one. In this case, we replace a higher value within the code with a smaller value. This test aims to evaluate how the code handles smaller inputs. Ensuring that the code performs correctly with smaller values is essential to prevent unforeseen problems or errors when dealing with such input data.
+
+For example:
+
+```
+   // Original code
+ function     multiplyByTwo  (  value  )     {
+     return     value     *     2  ;
+ }
+
+ // Value mutation: Small value to higher value
+ function     multiplyByTwoMutation1  (  value  )     {
+     return     value     *     10  ;
+ }
+
+ // Value mutation: Higher value to small value
+ function     multiplyByTwoMutation2  (  value  )     {
+     return     value     /     10  ;
+ }
+```
+
+### Decision mutation
+
+[ edit ]
+
+Decision mutation testing centers on the identification of design errors within the code, with a particular emphasis on detecting flaws or weaknesses in the program's decision-making logic. This method involves deliberately altering arithmetic and logical operators to expose potential issues. By manipulating these operators, developers can systematically evaluate how the code responds to different decision scenarios. This process helps ensure that the program's decision-making pathways are robust and accurate, preventing costly errors that could arise from faulty logic. Decision mutation testing serves as a valuable tool in software development, enabling developers to enhance the reliability and effectiveness of their decision-making code segments.
+
+For example:
+
+0;\n}\n\n// Decision mutation: Changing the comparison operator\nfunction isPositiveMutation1(number) {\n return number >= 0;\n}\n\n// Decision mutation: Negating the result\nfunction isPositiveMutation2(number) {\n return !(number > 0);\n}\n"}}'>
+
+```
+   // Original code
+ function     isPositive  (  number  )     {
+     return     number     >     0  ;
+ }
+
+ // Decision mutation: Changing the comparison operator
+ function     isPositiveMutation1  (  number  )     {
+     return     number     >=     0  ;
+ }
+
+ // Decision mutation: Negating the result
+ function     isPositiveMutation2  (  number  )     {
+     return     !  (  number     >     0  );
+ }
+```
+
+## See also
+
+[ edit ]
+
+- Bebugging (or fault seeding)
+
+- Sanity testing
+
+- Fault injection
+
+## References
+
+[ edit ]
+
+- 1 2 3 4 Richard A. DeMillo, Richard J. Lipton, and Fred G. Sayward. Hints on test data selection: Help for the practicing programmer. IEEE Computer, 11(4):34-41. April 1978.
+
+- ↑ Danglot, Benjamin; Vera-Pérez, Oscar Luis; Baudry, Benoit; Monperrus, Martin (2019). "Automatic test improvement with DSpot: a study with ten mature open-source projects" . Empirical Software Engineering . 24 (4): 2603– 2635. arXiv : 1811.08330 . doi : 10.1007/s10664-019-09692-y . ISSN 1573-7616 . Retrieved 2026-08-08 .
+
+- ↑ Ostrand, Thomas (2002), "White-Box Testing" , Encyclopedia of Software Engineering , American Cancer Society, doi : 10.1002/0471028959.sof378 , ISBN 978-0-471-02895-6 , retrieved 2021-03-16
+
+- ↑ Misra, S. (2003). "Evaluating four white-box test coverage methodologies". CCECE 2003 - Canadian Conference on Electrical and Computer Engineering. Toward a Caring and Humane Technology (Cat. No.03CH37436) . Vol. 3. Montreal, Que., Canada: IEEE. pp. 1739– 1742. doi : 10.1109/CCECE.2003.1226246 . ISBN 978-0-7803-7781-3 . S2CID 62549502 .
+
+- 1 2 3 Paul Ammann and Jeff Offutt. Introduction to Software Testing. Cambridge University Press, 2008.
+
+- ↑ Jia, Yue; Harman, Mark (September 2009). "An Analysis and Survey of the Development of Mutation Testing" (PDF) . IEEE Transactions on Software Engineering . 37 (5): 649– 678. doi : 10.1109/TSE.2010.62 . S2CID 6853229 . Archived from the original (PDF) on 2017-12-04.
+
+- ↑ Dasso, Aristides; Funes, Ana (2007). Verification, Validation and Testing in Software Engineering . Idea Group Inc. ISBN 978-1591408512 .
+
+- 1 2 Smith B., "On Guiding Augmentation of an Automated Test Suite via Mutation Analysis," 2008
+
+- 1 2 Mutation 2000: Uniting the Orthogonal Archived 2011-09-28 at the Wayback Machine by A. Jefferson Offutt and Roland H. Untch.
+
+- ↑ Tim A. Budd, Mutation Analysis of Program Test Data. PhD thesis, Yale University New Haven CT, 1980.
+
+- ↑ Kaksonen, Rauli. A Functional Method for Assessing Protocol Implementation Security (Licentiate thesis). Espoo. 2001.
+
+- ↑ A. Jefferson Offutt. 1992. Investigations of the software testing coupling effect. ACM Trans. Softw. Eng. Methodol. 1, 1 (January 1992), 5-20.
+
+- ↑ A. T. Acree, T. A. Budd, R. A. DeMillo, R. J. Lipton, and F. G. Sayward, "Mutation Analysis," Georgia Institute of Technology, Atlanta, Georgia, Technique Report GIT-ICS-79/08, 1979.
+
+- ↑ Yue Jia; Harman, M., "Constructing Subtle Faults Using Higher Order Mutation Testing," Source Code Analysis and Manipulation, 2008 Eighth IEEE International Working Conference on, vol., no., pp.249,258, 28-29 Sept. 2008
+
+- ↑ Maryam Umar, "An Evaluation of Mutation Operators For Equivalent Mutants," MS Thesis, 2006
+
+- ↑ Polo M. and Piattini M., "Mutation Testing: practical aspects and cost analysis," University of Castilla-La Mancha (Spain), Presentation, 2009
+
+- ↑ Anderson S., "Mutation Testing", the University of Edinburgh, School of Informatics, Presentation, 2011
+
+- ↑ P. G. Frankl, S. N. Weiss, and C. Hu. All-uses versus mutation testing: An experimental comparison of effectiveness. Journal of Systems and Software , 38:235–253, 1997.
+
+- ↑ Overcoming the Equivalent Mutant Problem: A Systematic Literature Review and a Comparative Experiment of Second Order Mutation by L. Madeyski, W. Orzeszyna, R. Torkar, M. Józala. IEEE Transactions on Software Engineering
+
+- 1 2 3 Hamimoune, Soukaina; Falah, Bouchaib (24 September 2016). "Mutation testing techniques: A comparative study". 2016 International Conference on Engineering & MIS (ICEMIS) . pp. 1– 9. doi : 10.1109/ICEMIS.2016.7745368 . ISBN 978-1-5090-5579-1 . S2CID 24301702 .
+
+- ↑ Apple's SSL/TLS bug by Adam Langley.
+
+- ↑ Niedermayr, Rainer; Juergens, Elmar; Wagner, Stefan (2016-05-14). "Will my tests tell me if I break this code?" . Proceedings of the International Workshop on Continuous Software Evolution and Delivery . CSED '16. Austin, Texas: Association for Computing Machinery. pp. 23– 29. arXiv : 1611.07163 . doi : 10.1145/2896941.2896944 . ISBN 978-1-4503-4157-8 . S2CID 9213147 .
+
+- ↑ MuJava: An Automated Class Mutation System Archived 2012-03-11 at the Wayback Machine by Yu-Seung Ma, Jeff Offutt and Yong Rae Kwo.
+
+- ↑ Mutation Operators for Concurrent Java (J2SE 5.0) by Jeremy S. Bradbury, James R. Cordy, Juergen Dingel.
+
+- ↑ Mutation of Java Objects by Roger T. Alexander, James M. Bieman, Sudipto Ghosh, Bixia Ji.
+
+- ↑ Mutation-based Testing of Buffer Overflows, SQL Injections, and Format String Bugs by H. Shahriar and M. Zulkernine.
+
+- ↑ Deng, Lin; Offutt, Jeff; Li, Nan (22 March 2013). "Empirical Evaluation of the Statement Deletion Mutation Operator". 2013 IEEE Sixth International Conference on Software Testing, Verification and Validation . pp. 84– 93. doi : 10.1109/ICST.2013.20 . ISBN 978-0-7695-4968-2 . ISSN 2159-4848 . S2CID 12866713 .
+
+- v
+- t
+- e
+
+Software testing
+
+|
+
+Test levels |
+
+- Acceptance testing
+
+- System integration testing
+
+- System testing
+
+- Integration testing
+
+- Unit testing
+
+|
+
+Test types,
+techniques,
+tactics |
+
+- A/B testing
+
+- Benchmark
+
+- Compatibility testing
+
+- Concolic testing
+
+- Concurrent testing
+
+- Conformance testing
+
+- Continuous testing
+
+- Data-driven testing
+
+- Destructive testing
+
+- Development testing
+
+- Differential testing
+
+- Dynamic program analysis
+
+- Installation testing
+
+- Negative testing
+
+- Random testing
+
+- Regression testing
+
+- Security testing
+
+- Smoke testing (software)
+
+- Software performance testing
+
+- Stress testing
+
+- Symbolic execution
+
+- Test automation
+
+- Usability testing
+
+|
+
+[x]-box
+style |
+
+- Black-box testing
+
+- All-pairs testing
+
+- Exploratory testing
+
+- Fuzz testing
+
+- Model-based testing
+
+- Scenario testing
+
+- Grey-box testing
+
+- White-box testing
+
+- API testing
+
+- Mutation testing
+
+- Static testing
+
+|
+
+See also |
+
+- Graphical user interface testing
+
+- Manual testing
+
+- Orthogonal array testing
+
+- Pair testing
+
+- Soak testing
+
+- Software reliability testing
+
+- Stress testing
+
+- Web testing
+
+|
+
+Retrieved from " https://en.wikipedia.org/w/index.php?title=Mutation_testing&oldid=1390086054 "
+
+Category :
+
+- Software testing
+
+Hidden categories:
+
+- Articles with short description
+- Short description matches Wikidata
+- Webarchive template wayback links
+- All articles with vague or ambiguous time
+- Vague or ambiguous time from December 2026
+
+Search
+
+Mutation testing
+
+11 languages
+
+Add topic

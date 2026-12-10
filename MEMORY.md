@@ -37,6 +37,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
 - 2026-12-06 · bakon · pursue is gate-driven, not judge-driven: a CHECK exiting zero is the only authority on done, because an LLM judge is weaker than the verifier harbor already has (design note: workflow/GOAL-ENGINE.md)
 - 2026-12-07 · bakon · review is on by default for any diff touching code: the agent that wrote it is not its reader; docs-only is skipped with the reason logged, and run --no-review / recipe review:false are the only opt-outs
 - 2026-12-10 · bakon · goals launched into Hermes kanban (create --goal) rather than re-implemented: harbor keeps GOAL.md as the record, Hermes owns the judge loop and turn budget; pursue stays for command-checked goals
+- 2026-12-10 · bakon · code audit method lives in skills/security/code-audit: frame (scope, trust boundaries, properties), inventory attacker-controlled inputs against checks, cheapest prover per property, report as property/repro/impact/fix; research base in research/code-audit-2026-12-07
 
 ## Dead ends
 

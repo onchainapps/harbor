@@ -1,0 +1,107 @@
+SOURCE: https://owasp.org/www-project-web-security-testing-guide/
+STATUS: 200
+CHARS: 2412
+
+# Web Security Testing Guide
+
+The Web Security Testing Guide (WSTG) Project produces the premier cybersecurity testing resource for web application developers and security professionals.
+
+View on GitHub Goto the Guide’s Site ➡️
+
+## About Web Security Testing Guide
+
+### Contributions
+
+Any contributions to the guide itself should be made via the guide’s project repo. Contributions should only be made in the proper repo against the latest content. Please don’t open PRs for versioned or stable content, they represent point-in-time state.
+
+• guide’s project repo
+
+### Latest
+
+We are currently developing release version 5.0. You can read the latest development documents in our official GitHub repository or view the bleeding-edge content at latest .
+
+### Versioned Releases
+
+v4.2 is currently available as a web-hosted release and PDF. Previous releases are available as PDFs and in some cases web content via the Release Versions tab.
+
+• v4.2
+
+### Project Resources
+
+- GitHub
+- GitHub Issues
+- Slack channel: #testing-guide
+- Join OWASP Slack
+- Contribution Guide
+- @owasp_wstg
+- @owasp-wstg.bsky.social
+
+### Project Leaders
+
+#### Rick Mitchell
+
+Leader
+
+Email Bluesky
+
+#### Elie Saad
+
+Leader
+
+### Project Information
+
+🚩 Flagship Project
+
+Classification
+
+📖 Documentation
+
+Language
+
+CSS
+
+License
+
+Creative Commons Attribution Share Alike 4.0 International
+
+Latest Version
+
+4.2
+
+Contributors
+
+206
+
+GitHub Stars
+
+10634
+
+Downloads
+
+263001
+
+Corporate Supporters
+
+Become a Corporate Supporter Meet our Corporate Supporters Supporter Job Postings
+
+OWASP is a nonprofit foundation improving software security through open-source projects, global communities, and education. All resources are free and open to everyone.
+
+Quick Links
+
+Awards Chapters Community Contact Corporate Supporters Events News OWASP Community Projects Security Staff OWASP Merch
+
+Legal & Governance
+
+About OWASP Board Board EU Finance (all documents) Finance & Governance Policies Impact Report 2025 Strategic Plan 2026
+
+Socials
+
+Bluesky GitHub LinkedIn Mastodon Slack X YouTube
+
+Make a Donation Join Now Join Slack
+
+OWASP, the OWASP logo, and Global AppSec are registered trademarks and AppSec Days, AppSec California, AppSec Cali, SnowFROC, OWASP Boston Application Security Conference, and LASCON are trademarks of the OWASP Foundation, Inc.
+
+© 2026, OWASP Foundation Inc. All rights reserved.
+
+Web Security Testing Guide | OWASP Foundation

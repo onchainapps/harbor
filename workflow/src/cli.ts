@@ -13,7 +13,7 @@
  *   harbor help
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { resolveTasksDir } from "./intake.ts";
@@ -79,7 +79,7 @@ function usage(): void {
   harbor slices
   harbor new <slug> "<title>"
   harbor lesson "<text>"
-  harbor skill install [--profile <name>] [--global]
+  harbor skill install [--profile <name>] [--global] [--all]
   harbor version
   harbor upgrade
   harbor help
@@ -215,7 +215,7 @@ async function main(): Promise<number> {
     case "skill": {
       const sub = rest[0];
       if (sub !== "install") {
-        console.error("usage: harbor skill install [--profile <name>] [--global]");
+        console.error("usage: harbor skill install [--profile <name>] [--global] [--all]");
         return 2;
       }
       const prof = (() => {
@@ -224,18 +224,41 @@ async function main(): Promise<number> {
       })();
       const home = process.env.HOME ?? "";
       const global = rest.includes("--global");
-      const target = global
-        ? join(home, ".hermes/skills/devops/harbor")
-        : join(home, ".hermes/profiles", prof, "skills/devops/harbor");
-      const source = join(ROOT, "skills/devops/harbor");
-      if (!existsSync(source)) {
-        console.error(`skill source missing: ${source}`);
+      const all = rest.includes("--all");
+      const base = global ? join(home, ".hermes/skills") : join(home, ".hermes/profiles", prof, "skills");
+
+      // `--all` installs every skill this repo ships (skills/<category>/<name>/SKILL.md), not just harbor's own.
+      const sources: { category: string; name: string; dir: string }[] = [];
+      if (all) {
+        const root = join(ROOT, "skills");
+        if (existsSync(root)) {
+          for (const category of readdirSync(root)) {
+            const catDir = join(root, category);
+            if (!statSync(catDir).isDirectory()) continue;
+            for (const name of readdirSync(catDir)) {
+              const dir = join(catDir, name);
+              if (existsSync(join(dir, "SKILL.md")) && statSync(dir).isDirectory()) sources.push({ category, name, dir });
+            }
+          }
+        }
+      } else {
+        sources.push({ category: "devops", name: "harbor", dir: join(ROOT, "skills/devops/harbor") });
+      }
+      if (!sources.length) {
+        console.error(`no skills found under ${join(ROOT, "skills")}`);
         return 1;
       }
-      await mkdir(target, { recursive: true });
-      await Bun.write(join(target, "SKILL.md"), await Bun.file(join(source, "SKILL.md")).text());
-      console.log(`installed harbor skill → ${target}`);
-      console.log(`verify: hermes ${global ? "" : `-p ${prof} `}skills list | grep harbor`);
+      for (const s of sources) {
+        const target = join(base, s.category, s.name);
+        await mkdir(target, { recursive: true });
+        for (const f of readdirSync(s.dir)) {
+          const src = join(s.dir, f);
+          if (statSync(src).isDirectory()) continue;
+          await Bun.write(join(target, f), await Bun.file(src).arrayBuffer());
+        }
+        console.log(`installed ${s.category}/${s.name} → ${target}`);
+      }
+      console.log(`verify: hermes ${global ? "" : `-p ${prof} `}skills list | grep -E "harbor|${sources.map((s) => s.name).join("|")}"`);
       return 0;
     }
 

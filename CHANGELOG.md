@@ -11,6 +11,33 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.30.0] — 2026-12-07
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.
+
+### Added
+
+- **`skills/security/code-audit` — a skill for auditing code**, distilled from a research pass over primary sources
+  (`research/code-audit-2026-12-07/`, 20 fetched documents). The method: frame the system (scope, trust boundaries,
+  assets, properties) → inventory attacker-controlled inputs against the checks that exist → pick the cheapest prover
+  per property (types, Semgrep/CodeQL, property tests, fuzzing, mutation testing) → read the diff in reviewer order →
+  report in **property / repro / impact / fix** form, no finding without a repro. Cardano/Plutus section covers the
+  documented failure classes (double satisfaction, UTxO authentication, time handling, token security, resource
+  exhaustion, unchecked inputs, staking credentials, evaluation order and hash grinding).
+- **The reviewer rubric now judges security.** New criterion 4, before dishonesty: what does the caller control at
+  this diff, and does the code check it — injection, traversal, deserialisation, authN/authZ, resource bounds,
+  time/ordering, secrets. A check that exists only in a comment does not count.
+- **`harbor skill install --all`** installs every skill this repo ships (`skills/<category>/<name>/SKILL.md`), not
+  just harbor's own. One command per profile instead of one per skill.
+
+### Research
+
+`research/code-audit-2026-12-07/REPORT.md` — how audits actually run, the security technique catalogue, clean-code
+practices as security technique, and what harbor should adopt. Sources include Trail of Bits' Testing Handbook, OWASP
+ASVS/Top 10/WSTG/Code Review Guide, CWE Top 25, NIST SSDF, Microsoft threat modelling, Google's review guidance,
+Semgrep, CodeQL, OSS-Fuzz, Hypothesis, mutation testing, Fowler's refactoring catalog, AHA, Google's TS style guide,
+and the Cardano vulnerability reference plus MLabs' Plutus guide.
+
 ## [0.29.0] — 2026-12-06
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.

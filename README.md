@@ -108,6 +108,11 @@ the frontier belongs on the one screen a session always reads.
 environment cannot give the gate what it needs — another cycle holds the port. One is your code, one is your
 machine, one is your neighbour.
 
+**Security is part of the review.** The reviewer's rubric judges, as criterion 4, what the caller controls at each
+changed entry point and whether the code checks it — injection, traversal, deserialisation, authN/authZ, resource
+bounds, time/ordering, secrets. A check that exists only in a comment does not count. The method behind it is the
+`security/code-audit` skill; the evidence base is `research/code-audit-2026-12-07/`.
+
 **One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
 pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.
 
