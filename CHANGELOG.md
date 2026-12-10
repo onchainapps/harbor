@@ -11,6 +11,25 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.31.1] — 2026-12-07
+
+**Action for consumers:** `harbor upgrade` (dashboard only; no API change).
+
+### Fixed
+
+- **The dashboard reported the test suite as activity.** `bun test` writes evidence, ledger lines and review records
+  for `mkdtemp` repos, so the panels showed fixtures as if they were work: 80 "runs" that were all from `/tmp`, 455
+  review records from stub agents, and a gate card from a `guard.test.ts` repository.
+
+  - `runs` now skips repos under `/tmp` or the Hermes scratch/profile dirs, and filters **before** slicing — the last
+    80 ledger lines were all fixtures while 34 real runs sat further up.
+  - `reviews` counts a record only when its `head` is a branch that exists in this checkout. All 465 files on disk are
+    `night/01-x` from `review.test.ts`.
+  - `evidence` was already filtered to this repo.
+
+  After the fix: 34 real runs (wild_west, Dec 2–4), 0 fixture reviews, and a gate card whose digest matches the newest
+  evidence file for this checkout.
+
 ## [0.31.0] — 2026-12-07
 
 **Action for consumers:** `harbor upgrade`, then reinstall skills as usual. `bun run dashboard:build && bun run dashboard`
