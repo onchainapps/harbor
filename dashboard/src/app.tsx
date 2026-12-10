@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { ago, kind, Metric, ms, Pill, Row, Rows, Spark, Table, type Run, type State, type Verdict } from "./components";
+import { ago, kind, Metric, ms, Pill, Row, Rows, Spark, Table, type Project, type State, type Verdict } from "./components";
 
 const TABS = ["Overview", "Runs", "Queue", "Goal", "Reviews", "Memory"] as const;
 type Tab = (typeof TABS)[number];
@@ -23,11 +23,30 @@ export function App() {
   window.addEventListener("hashchange", onHash);
   onCleanup(() => window.removeEventListener("hashchange", onHash));
 
-  const [state] = createResource(() => tick(), async (): Promise<State> => {
-    const r = await fetch("/api/state", { cache: "no-store" });
-    if (!r.ok) throw new Error(`api ${r.status}`);
-    return (await r.json()) as State;
+  // Project list is discovered by the server from recipes + the ledger; the selector picks one.
+  const [projects] = createResource(async () => {
+    const r = await fetch("/api/projects", { cache: "no-store" });
+    return (await r.json()) as { harbor: string; projects: Project[] };
   });
+  const [project, setProject] = createSignal<string>(new URLSearchParams(window.location.search).get("p") ?? "");
+
+  const [state] = createResource(
+    () => `${tick()}|${project()}`,
+    async (): Promise<State> => {
+      const p = project();
+      const r = await fetch(`/api/state${p ? `?p=${encodeURIComponent(p)}` : ""}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(`api ${r.status}`);
+      return (await r.json()) as State;
+    },
+  );
+
+  // First load: default to the first discovered project (harbor itself).
+  const current = () => project() || projects()?.projects[0]?.id || "";
+  const pick = (id: string) => {
+    setProject(id);
+    window.history.replaceState(null, "", `?p=${encodeURIComponent(id)}#${tab()}`);
+    setTick((n) => n + 1);
+  };
 
   const timer = setInterval(() => setTick((n) => n + 1), 5000);
   onCleanup(() => clearInterval(timer));
@@ -66,6 +85,24 @@ export function App() {
           </div>
         </div>
 
+        <div>
+          <div class="metric-label" style={{ "margin-bottom": "6px", "padding-left": "2px" }}>Project</div>
+          <select
+            class="project-select"
+            value={current()}
+            onChange={(e) => pick(e.currentTarget.value)}
+          >
+            <For each={projects()?.projects ?? []}>
+              {(p) => (
+                <option value={p.id} selected={p.id === current()}>
+                  {p.name}
+                  {p.exists ? "" : " (missing)"}
+                </option>
+              )}
+            </For>
+          </select>
+        </div>
+
         <nav class="nav">
           <For each={TABS}>
             {(t) => (
@@ -84,19 +121,24 @@ export function App() {
 
         <div class="side-foot">
           <div>
-            <b>v{state()?.meta.version ?? "?"}</b> · {state()?.meta.head ?? "?"}
+            <b>v{state()?.meta.harborVersion ?? "?"}</b> · {state()?.project.name ?? ""}
           </div>
-          <div>{state()?.meta.branch ?? ""}</div>
-          <div title={state()?.meta.repo ?? ""}>
-            {state()?.meta.repo ? state()!.meta.repo.split("/").slice(-2).join("/") : ""}
+          <div>{state()?.meta.head ?? "?"} · {state()?.meta.branch ?? ""}</div>
+          <div title={state()?.project.path ?? ""}>
+            {state()?.project.path ? state()!.project.path.split("/").slice(-2).join("/") : ""}
           </div>
-          <div>{state()?.meta.dirty ? "working tree dirty" : "clean"}</div>
+          <div>{state()?.meta.dirty ? "working tree dirty" : state()?.meta.hasGit ? "clean" : "no git"}</div>
         </div>
       </aside>
 
       <main class="main">
         <div class="topbar">
           <h1>{tab()}</h1>
+          <Show when={state()?.project}>
+            <span class="pill info mono" title={state()!.project.path}>
+              {state()!.project.name}
+            </span>
+          </Show>
           <Show when={state()?.gate}>
             <Pill status={state()!.gate!.verdict} mono>
               {state()!.gate!.verdict.toUpperCase()} · {state()!.gate!.digest}
@@ -108,6 +150,18 @@ export function App() {
             Refresh
           </button>
         </div>
+
+        <Show when={state() && !state()!.project.exists}>
+          <div
+            class="card"
+            style={{ "border-color": "rgba(245, 158, 11, 0.35)", "margin-bottom": "14px", padding: "12px 16px" }}
+          >
+            <span class="pill warn" style={{ "margin-right": "8px" }}>
+              repo missing
+            </span>
+            <span class="metric-sub">{state()!.project.path} is not on disk — showing ledger history only.</span>
+          </div>
+        </Show>
 
         <Show when={state()} fallback={<div class="loading">reading .harbor/…</div>}>
           <Switch>
@@ -478,5 +532,4 @@ export function App() {
   }
 }
 
-/* keep the Run type referenced for the generic Table rows above */
-export type { Run };
+/* keep the table generic rows typed via State["runs"] */

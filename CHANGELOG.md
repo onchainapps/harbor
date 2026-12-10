@@ -11,6 +11,35 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.32.0] — 2026-12-07
+
+**Action for consumers:** `harbor upgrade`, then `bun run dashboard:build` if you use the dashboard.
+
+### Added
+
+- **The dashboard is per project.** A selector in the sidebar switches repo and every panel follows: gate verdict and
+  step timings, runs, queue, goal, memory and reviews are all scoped to the selected project. The selection lives in
+  `?p=<repo path>` so a project view can be linked and screenshotted.
+
+- **Projects are discovered, not configured** — `GET /api/projects` returns each repo and where harbor learned it:
+
+  | source | meaning |
+  |---|---|
+  | `recipe` | a recipe in `workflow/recipes/*.json` has a `repo` pointing at it |
+  | `ledger` | `runs.jsonl` has runs for it |
+  | `self` | the harbor checkout |
+
+  No registry file, no config to drift: adding a recipe or running a slice adds a project.
+
+- **A missing repo still shows its history** — the `play` worktree is gone, but its 33 ledger entries and its last
+  verdict are readable, with a `repo missing` banner instead of a 500.
+
+### Fixed
+
+- `GET /api/state?p=<gone repo>` threw (`git -C <missing>`), returning Bun's HTML 500 page. It now returns JSON, and a
+  missing directory is a normal state rather than an error.
+- The project selector read the first option regardless of the selected project; options now carry `selected`.
+
 ## [0.31.1] — 2026-12-07
 
 **Action for consumers:** `harbor upgrade` (dashboard only; no API change).

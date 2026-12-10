@@ -73,9 +73,19 @@ bun run dashboard           # http://localhost:8788 — API + built UI
 # or dev: (cd dashboard && bun server.ts) + (cd dashboard && bun run dev)  → 5173, API proxied
 ```
 
-Read-only: gate verdict + per-step timings, pass-rate sparkline, 24h runs, ledger table, queue, standing goal and its
-checks, review split, and `MEMORY.md`'s open questions. Tabs are hash links (`#Runs`, `#Goal`, …). No mutations — merge
-and run stay in the CLI, where they are gated and recorded.
+Read-only, and **per project**: the sidebar selector switches repo (`?p=<path>`), and every panel below is scoped to it.
+Projects are *discovered*, not configured — `GET /api/projects` reports where each came from:
+
+| source | meaning |
+|---|---|
+| `recipe` | `workflow/recipes/*.json` has a `repo` that resolves to it — the repo is gatEd |
+| `ledger` | `runs.jsonl` has runs for it — history, even if the recipe is gone |
+| `self` | this harbor checkout |
+
+For the selected project: gate verdict + per-step timings (from `.harbor/evidence/*.json` where `verdict.repo` matches),
+runs (`runs.jsonl` filtered by `repo`), queue (`<repo>/tasks/*.md`), goal (`<repo>/GOAL.md`), memory
+(`<repo>/MEMORY.md`), and reviews attributed by "does this head branch exist in that repo". A repo that is no longer on
+disk still shows its history, with a banner saying so.
 
 When the repo has a `MEMORY.md`, the verdict also carries `openQuestions`: the newest three entries from
 `## Open questions`, printed under PASS/FAIL (and into the `--pr` block and the `run` log). They are context for the

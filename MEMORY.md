@@ -39,6 +39,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
 - 2026-12-10 · bakon · goals launched into Hermes kanban (create --goal) rather than re-implemented: harbor keeps GOAL.md as the record, Hermes owns the judge loop and turn budget; pursue stays for command-checked goals
 - 2026-12-10 · bakon · code audit method lives in skills/security/code-audit: frame (scope, trust boundaries, properties), inventory attacker-controlled inputs against checks, cheapest prover per property, report as property/repro/impact/fix; research base in research/code-audit-2026-12-07
 - 2026-12-10 · bakon · dashboard is read-only by design: it reads evidence/runs/tasks/GOAL/reviews and exposes no mutations, because a merge button in a verification workflow is how the verification stops meaning anything
+- 2026-12-10 · bakon · dashboard projects are discovered, not registered: a recipe repo, a ledger repo, or harbor itself; that is why adding a recipe or running one slice makes a project appear, and why a deleted repo still shows its history
 
 ## Dead ends
 
