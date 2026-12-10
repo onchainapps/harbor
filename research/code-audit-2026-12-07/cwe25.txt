@@ -1,0 +1,175 @@
+SOURCE: https://cwe.mitre.org/top25/archive/2024/2024_cwe_top25.html
+STATUS: 200
+CHARS: 3899
+
+CWE -
+CWE Top 25 Most Dangerous Software Weaknesses – 2024
+
+# Common Weakness Enumeration
+
+Celebrating 20 years of community-developed cybersecurity weakness knowledge!
+
+Home > CWE Top 25 >
+
+|
+
+---
+
+- Home
+
+-
+
+About ▼
+
+Who We Are
+User Stories
+History
+Documents
+Videos
+
+-
+
+Learn ▼
+
+Basics
+
+Root Cause Mapping ►
+
+Guidance
+Quick Tips
+Examples
+
+How to Contribute Weakness Content
+FAQs
+Glossary
+
+-
+
+Access Content ▼
+
+Top-N Lists ►
+
+Top 25 Software
+Top Hardware
+Top 10 KEV Weaknesses
+
+CWE List ►
+
+Current Version
+Reports
+Visualizations
+Releases Archive
+
+Downloads
+REST API
+
+-
+
+Community ▼
+
+News ►
+
+Current News
+Blog
+Podcast
+News Archive
+
+CWE Board
+Working Groups & Special Interest Groups
+Email Lists
+
+-
+
+Search ▼
+
+Search CWE List
+Search Website
+
+|
+
+CWE Glossary Definition
+
+|
+
+## CWE Top 25 Most Dangerous Software Weaknesses – 2024
+
+NOTICE: This is a previous version of the Top 25. For the most recent version go here .
+
+|
+
+Welcome to the 2024 Common Weakness Enumeration (CWE&trade;) Top 25 Most Dangerous
+Software Weaknesses list (CWE&trade; Top 25). This list demonstrates the currently most common and impactful
+software weaknesses.
+
+Often easy to find and exploit, these can lead to exploitable vulnerabilities that
+allow adversaries to completely take over a system, steal data, or prevent applications from working.
+
+|
+
+2024 Top 25 List |
+Key Insights |
+Methodology |
+
+The CWE Top 25 Most Dangerous Software Weaknesses List highlights the most severe and prevalent weaknesses
+behind the 31,770
+Common Vulnerabilities and Exposures
+(CVE&trade;) Records in this year’s dataset. Uncovering the root causes of these vulnerabilities serves
+as a powerful guide for investments, policies, and practices to prevent these vulnerabilities from occurring
+in the first place — benefiting both industry and government stakeholders.
+
+The CWE Top 25 can help inform:
+
+- Vulnerability Reduction – Insights into the common root causes drive valuable
+feedback into vendors’ SDLC and architectural planning, helping to eliminate entire classes of defect
+(e.g., memory safety, injection)
+
+- Cost Savings – Fewer vulnerabilities in product development mean fewer issues
+to manage post-deployment, ultimately saving money and resources
+
+- Trend Analysis – Insight into data trends enables organizations to better
+focus security efforts
+
+- Exploitability Insights – Certain weaknesses such as command injection
+attract adversarial attention, enabling risk prioritization.
+- Customer Trust – Transparency in how organizations address these weaknesses
+shows commitment to product security
+
+The 2024 CWE Top 25
+is not only a valuable resource for developers and security professionals, but it also serves as a strategic guide
+for organizations aiming to make informed decisions in software, security, and risk management investments.
+
+Also available now:
+
+-
+2024 CWE Top 10 KEV Weaknesses — Ranking actively exploited weaknesses by CISA’s KEV Catalog.
+
+-
+2024 “On the Cusp” Weaknesses List – 15 additional weaknesses that were “on the cusp” of being
+included in the 2024 CWE Top 25.
+
+-
+2024 On the Cusp Weaknesses Insights — A discussion about the On the Cusp CWEs that continue
+to be prevalent and severe enough to cause concern.
+
+Top 25 Archive
+
+Back to top
+
+|
+
+Page Last Updated:
+
+December 15, 2025
+
+|
+
+Site Map |
+Terms of Use |
+Manage Cookies |
+Cookie Notice |
+Privacy Policy |
+Contact Us |
+
+Use of the Common Weakness Enumeration (CWE&trade;) and the associated references from this website are subject to the Terms of Use . CWE is sponsored by the U.S. Department of Homeland Security (DHS) Cybersecurity and Infrastructure Security Agency (CISA) and managed by the Homeland Security Systems Engineering and Development Institute (HSSEDI) which is operated by The MITRE Corporation (MITRE). Copyright © 2006–2026, The MITRE Corporation. CWE, CWSS, CWRAF, and the CWE logo are trademarks of The MITRE Corporation.
+
+|

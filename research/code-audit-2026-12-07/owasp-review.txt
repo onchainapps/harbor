@@ -1,0 +1,76 @@
+SOURCE: https://owasp.org/www-project-code-review-guide/
+STATUS: 200
+CHARS: 1860
+
+OWASP Code Review Guide | OWASP Foundation
+
+# OWASP Code Review Guide
+
+OWASP Code Review Guide - An OWASP lab project
+
+View on GitHub
+
+## About OWASP Code Review Guide
+
+### Licensing
+
+OWASP Code Review Guide is free to use. It is licensed under the Creative Commons Attribution-ShareAlike 4.0 license, so you can copy, distribute and transmit the work, and you can adapt it, and use it commercially, but all provided that you attribute the work and if you alter, transform, or build upon this work, you may distribute the resulting work only under the same or similar license to this one.
+
+• Creative Commons Attribution-ShareAlike 4.0 license
+
+### Project Resources
+
+- GitHub
+- Creative Commons Attribution-ShareAlike 4.0 license
+
+### Project Information
+
+🧪 Lab Project
+
+Classification
+
+🏷️ Other
+
+Language
+
+HTML
+
+License
+
+Creative Commons Attribution Share Alike 4.0 International
+
+Contributors
+
+9
+
+GitHub Stars
+
+156
+
+Downloads
+
+0
+
+Corporate Supporters
+
+Become a Corporate Supporter Meet our Corporate Supporters Supporter Job Postings
+
+OWASP is a nonprofit foundation improving software security through open-source projects, global communities, and education. All resources are free and open to everyone.
+
+Quick Links
+
+Awards Chapters Community Contact Corporate Supporters Events News OWASP Community Projects Security Staff OWASP Merch
+
+Legal & Governance
+
+About OWASP Board Board EU Finance (all documents) Finance & Governance Policies Impact Report 2025 Strategic Plan 2026
+
+Socials
+
+Bluesky GitHub LinkedIn Mastodon Slack X YouTube
+
+Make a Donation Join Now Join Slack
+
+OWASP, the OWASP logo, and Global AppSec are registered trademarks and AppSec Days, AppSec California, AppSec Cali, SnowFROC, OWASP Boston Application Security Conference, and LASCON are trademarks of the OWASP Foundation, Inc.
+
+© 2026, OWASP Foundation Inc. All rights reserved.

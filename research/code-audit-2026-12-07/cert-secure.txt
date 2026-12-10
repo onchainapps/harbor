@@ -1,0 +1,2 @@
+SOURCE: https://wiki.sei.cmu.edu/confluence/display/seccode/SEI+CERT+Coding+Standards
+ERROR: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()

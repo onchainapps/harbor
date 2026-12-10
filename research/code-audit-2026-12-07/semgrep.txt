@@ -1,0 +1,123 @@
+SOURCE: https://semgrep.dev/docs/
+STATUS: 200
+CHARS: 2035
+
+Semgrep Docs - Semgrep
+
+## Documentation Index
+
+Fetch the complete documentation index at: /llms.txt
+
+Use this file to discover all available pages before exploring further.
+
+Skip to main content
+
+Assistant
+
+Responses are generated using AI and may contain mistakes.
+
+# Semgrep docs
+
+Code security for builders and agents. Find and fix issues from code generation to production.
+
+Search or ask…
+
+## Get started
+
+Start with the problem you want to solve.
+
+Secure AI-generated code
+
+## Semgrep Guardian
+
+Scan code as your AI agent writes it, before it’s committed. Works with Claude Code, Codex, Cursor, and more.
+
+Get ahead of supply chain incidents
+
+## Supply Chain incident response
+
+Get notified when Semgrep declares an incident, see whether it affects your projects, and respond.
+
+Automate vulnerability hunting
+
+## Agentic Workflows (beta)
+
+Run hosted, multi-step AI analysis on your repositories. Requires Multimodal and AI-powered scans.
+
+Across the lifecycle
+
+## Semgrep MCP
+
+Connect Claude Code, Codex, Cursor, and other AI agents to AppSec Platform to triage findings, run scans, and manage policies.
+
+## Set up and manage
+
+## Quickstart
+
+Scan your first project with Managed Scans.
+
+## Semgrep Multimodal
+
+Filter noise, autotriage findings, and get suggested fixes.
+
+## Unified Policies
+
+Create, migrate, and manage your policies.
+
+## Write rules
+
+Enforce your coding standards.
+
+## Scan locally with the CLI
+
+Scan code from your terminal.
+
+## Guardian enterprise deployment
+
+Deploy Guardian at scale.
+
+## Coverage
+
+Check support for your language
+
+Semgrep Code
+
+18
+
+GA languages, plus beta and experimental
+
+Supply Chain
+
+11
+
+languages with reachability analysis
+
+Secrets
+
+630+
+
+credential types, any language
+
+Semgrep Secrets overview
+
+## Popular references
+
+- CLI reference
+
+- Ignore files, folders, and code
+
+- Rule structure syntax
+
+- Licensing
+
+- Autofix for Semgrep Code
+
+- Malware Firewall (beta)
+
+## What’s new
+
+See the latest Semgrep product highlights and weekly release notes.
+
+## What's new
+
+## Subscribe to RSS

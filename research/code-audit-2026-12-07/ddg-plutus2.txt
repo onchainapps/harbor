@@ -1,0 +1,77 @@
+SOURCE: https://html.duckduckgo.com/html/?q=plutus+vulnerabilities+cardano+smart+contract+security+considerations
+STATUS: 200
+CHARS: 4149
+
+plutus vulnerabilities cardano smart contract security considerations at DuckDuckGo
+
+##
+Common Plutus Vulnerabilities | Scalus Docs
+
+scalus.org/docs/security/common-vulnerabilities
+
+Comprehensive guide to known Cardano smart contract vulnerabilities including double satisfaction, infinite mint, oracle attacks, and mitigation strategies.
+
+##
+Plutus Script Lock-and-Key Exploits | Cardano
+
+chainscorelabs.com/protocol/cardano/incidents-and-security-advisories/plutus-script-lock-and-key-exploits
+
+Plutus Script Lock-and-Key Exploits describe a class of on-chain security failures on Cardano where a validator script—intended to lock funds under specific conditions—contains a logical flaw that allows an attacker to bypass those conditions and drain the contract . Unlike double-satisfaction attacks, which exploit the eUTXO model's transaction validation mechanics, lock-and-key exploits ...
+
+##
+Cardano Plutus Script Vulnerability Guide - mlabs.city
+
+www.mlabs.city/blog/common-plutus-security-vulnerabilities
+
+A curated guide to common Cardano smart contract vulnerabilities - each with the property that must hold, a test that refutes it, and its potential impact.
+
+##
+GitHub - quex-tech/plutus-auditor: AI-powered security audit toolkit ...
+
+github.com/quex-tech/plutus-auditor
+
+AI-powered security audit toolkit for Plutus smart contracts on Cardano . Walks every validator and minting policy through the only authoritative public knowledge bases — MLabs Plutus Pitfalls (11 categories), the Plutonomicon vulnerabilities list (9 categories), and CIP-52 — and produces a severity-graded report with file:line evidence and required property-test invariants.
+
+##
+Vulnerability reference | Cardano Developer Portal
+
+developers.cardano.org/docs/developers/curriculum/smart-contracts/security/vulnerabilities/overview/
+
+A reference of Cardano smart contract vulnerabilities , organized into four deep dives and four classes, each entry with its identifier, property statement, and remediation.
+
+##
+Smart Contract Security | Cardano Developer Portal
+
+developers.cardano.org/docs/developers/curriculum/smart-contracts/security/
+
+Smart Contract Security Smart contract bugs are uniquely dangerous: deployed validators are immutable and they often guard significant value, so a single vulnerability can mean irreversible loss of funds.
+
+##
+Plutus - Cardano Docs
+
+docs.cardano.org/developer-resources/smart-contracts/plutus
+
+Plutus is the native smart contract language for Cardano . It is a Turing-complete language written in Haskell, and Plutus smart contracts are effectively Haskell programs. By using Plutus , you can be confident in the correct execution of your smart contracts . It draws from modern language research to provide a safe, full-stack programming environment based on Haskell, the leading purely ...
+
+##
+Looking for the list of Plutus potential vulnerabilities or attacks ...
+
+forum.cardano.org/t/looking-for-the-list-of-plutus-potential-vulnerabilities-or-attacks-developer-mistakes/91974
+
+In the plutus pioneers program, a sample plutus smart contract uses a plaintext redeemer value to unlock some funds. For example, a smart contract is published with the datum hash of "42". A user will send 42 as the redeemer, and if the hashes match, the funds are unlocked. This is a problem because a relay or block producer can "front run" that transaction and submit the solution ...
+
+##
+What are the major security risks and vulnerabilities in Cardano (ADA ...
+
+www.gate.com/crypto-wiki/article/what-are-the-major-security-risks-and-vulnerabilities-in-cardano-ada-smart-contracts-and-network-attacks-20260109
+
+Explore critical security risks in Cardano smart contracts and network vulnerabilities . Learn about deserialization flaws, centralized dependency risks, and DeFi collapse impacts. Protect your ADA assets with expert risk management insights for enterprise and security teams.
+
+##
+Cardano smart contract audit and development
+
+smart-contract.com/en/directory/chains/cardano
+
+Building and auditing on Cardano : the eUTXO model, Plutus validators, Aiken, datum and redeemer handling, key risk areas and how to prepare.
+
+Feedback

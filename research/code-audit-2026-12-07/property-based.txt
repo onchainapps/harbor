@@ -1,0 +1,84 @@
+SOURCE: https://hypothesis.readthedocs.io/en/latest/
+STATUS: 200
+CHARS: 1332
+
+Hypothesis 6.170.37 documentation
+
+Menu
+
+Expand
+
+Light mode
+
+Dark mode
+
+Auto light/dark, in light mode
+
+Auto light/dark, in dark mode
+
+Skip to content
+
+Back to top
+
+View this page
+
+# Welcome to Hypothesis! ¶
+
+Hypothesis is the property-based testing library for Python. With Hypothesis, you write tests which should pass for all inputs in whatever range you describe, and let Hypothesis randomly choose which of those inputs to check - including edge cases you might not have thought about. For example:
+
+```
+   from     hypothesis     import    given   ,   strategies   as   st
+
+  @given   (   st  .  lists   (   st  .  integers   ()   |    st  .  floats   ()))
+ def     test_sort_correctness_using_properties  (  lst  ):
+     result   =   my_sort  (  lst  )
+     assert    set   (  lst  )   ==    set   (  result  )
+     assert    all   (  a    You should start with the   tutorial  , or alternatively the more condensed   quickstart  .
+
+
+
+
+
+##   Tutorial   ¶
+
+
+ An introduction to Hypothesis.
+
+
+ New users should start here, or with the more condensed   quickstart  .
+
+
+
+
+
+
+
+
+##   How-to guides   ¶
+
+
+ Practical guides for applying Hypothesis in specific scenarios.
+
+
+
+
+
+
+
+
+##   Explanations   ¶
+
+
+ Commentary oriented towards deepening your understanding of Hypothesis.
+
+
+
+
+
+
+
+
+##   API Reference   ¶
+
+
+ Technical API reference.

@@ -103,10 +103,13 @@ Then list the reasons as bullets. Judge only these, in this order:
 2. **Would a maintainer merge this?** Not "does it compile". Read it the way a tired reviewer at 18:00 would:
    is there a test, is the behaviour actually demonstrated, is anything left half-done or asserted-but-unchecked?
 3. **Correctness at the edges** — empty input, missing field, the error path, the case the task did not mention.
-4. **Dishonesty** — a test weakened, a comment claiming more than the code does, a TODO standing in for work,
+4. **Security** — what does the caller control here, and does the code actually check it? Injection, path traversal,
+   deserialisation, authN/authZ, resource bounds, time/ordering, secrets in code or logs. A check that exists only in
+   a comment or a type annotation is not a check. Reject when an attacker-controlled input reaches a sink unguarded.
+5. **Dishonesty** — a test weakened, a comment claiming more than the code does, a TODO standing in for work,
    output that says "verified" without a command that proves it.
 
-Reject if any of 1–4 fails. Do not reject for style preferences, naming, or "I would have done it differently".
+Reject if any of 1–5 fails. Do not reject for style preferences, naming, or "I would have done it differently".
 If the diff is too large or truncated to judge, say so and reject — an unreviewable change is not mergeable.`;
 
 export async function runReview(opts: {

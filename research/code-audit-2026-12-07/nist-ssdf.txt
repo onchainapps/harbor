@@ -1,0 +1,123 @@
+SOURCE: https://csrc.nist.gov/pubs/sp/800/218/final
+STATUS: 200
+CHARS: 4302
+
+SP 800-218, Secure Software Development Framework (SSDF) Version 1.1: Recommendations for Mitigating the Risk of Software Vulnerabilities | CSRC
+
+You are viewing this page in an unauthorized frame window.
+This is a potential security issue, you are being redirected to https://csrc.nist.gov .
+
+Official websites use .gov
+A
+.gov website belongs to an official government
+organization in the United States.
+
+Secure .gov websites use HTTPS
+A
+lock (
+
+) or https:// means you’ve safely connected to
+the .gov website. Share sensitive information only on official,
+secure websites.
+
+Information Technology Laboratory
+
+Computer Security Resource Center
+
+Publications
+
+###
+
+NIST SP 800-218
+
+# Secure Software Development Framework (SSDF) Version 1.1: Recommendations for Mitigating the Risk of Software Vulnerabilities
+
+Share to Facebook
+Share to X
+Share to LinkedIn
+Share ia Email
+
+Documentation
+
+Topics
+
+Date Published: February 2022
+
+Supersedes:
+
+CSWP 13 (04/23/2020)
+
+#### Author(s)
+
+Murugiah Souppaya (NIST) , Karen Scarfone (Scarfone Cybersecurity) , Donna Dodson
+
+#### Abstract
+
+Few software development life cycle (SDLC) models explicitly address software security in detail, so secure software development practices usually need to be added to each SDLC model to ensure that the software being developed is well-secured. This document recommends the Secure Software Development Framework (SSDF) – a core set of high-level secure software development practices that can be integrated into each SDLC implementation. Following these practices should help software producers reduce the number of vulnerabilities in released software, mitigate the potential impact of the exploitation of undetected or unaddressed vulnerabilities, and address the root causes of vulnerabilities to prevent future recurrences. Because the framework provides a common vocabulary for secure software development, software purchasers and consumers can also use it to foster communications with suppliers in acquisition processes and other management activities.
+
+Few software development life cycle (SDLC) models explicitly address software security in detail, so secure software development practices usually need to be added to each SDLC model to ensure that the software being developed is well-secured. This document recommends the Secure Software Development...
+See full abstract
+
+Few software development life cycle (SDLC) models explicitly address software security in detail, so secure software development practices usually need to be added to each SDLC model to ensure that the software being developed is well-secured. This document recommends the Secure Software Development Framework (SSDF) – a core set of high-level secure software development practices that can be integrated into each SDLC implementation. Following these practices should help software producers reduce the number of vulnerabilities in released software, mitigate the potential impact of the exploitation of undetected or unaddressed vulnerabilities, and address the root causes of vulnerabilities to prevent future recurrences. Because the framework provides a common vocabulary for secure software development, software purchasers and consumers can also use it to foster communications with suppliers in acquisition processes and other management activities.
+
+Hide full abstract
+
+#### Keywords
+
+secure software development ; Secure Software Development Framework (SSDF) ; secure software development practices ; software acquisition ; software development ; software development life cycle (SDLC) ; software security
+
+##### Control Families
+
+None selected
+
+#### Documentation
+
+Publication:
+
+https://doi.org/10.6028/NIST.SP.800-218
+
+Download URL
+
+Potential updates (xlsx)
+
+Translations
+
+Supplemental Material:
+
+SP 800-218 Table in Excel (xlsx)
+
+Delta from April 2020 paper (docx)
+
+Delta from September 2021 public draft (docx)
+
+SSDF Project homepage
+
+Executive Order 14028, Improving the Nation's Cybersecurity
+
+Publication Parts:
+
+SP 800-218A
+
+Related NIST Publications:
+
+Other
+
+Document History:
+
+09/30/21: SP 800-218 (Draft)
+
+02/03/22: SP 800-218 (Final)
+
+#### Topics
+
+Security and Privacy
+
+cybersecurity supply chain risk management , vulnerability management
+
+Technologies
+
+software & firmware
+
+Laws and Regulations
+
+Executive Order 14028
