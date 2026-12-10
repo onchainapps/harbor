@@ -69,6 +69,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
   one machine collide — that is what recipes declare under `ports`/`leases`.
 - 2026-12-05 · harbor · the game repo's canonical tree is `.worktrees/play` on `wt/play`, so `merge` (which merges into
   the checked-out branch) refuses. `watch install` preflights exactly this.
+- 2026-12-10 · bakon · the dashboard must filter test fixtures: the suite writes evidence/runs/reviews for mkdtemp repos, so raw counts reported fixtures as activity; runs filter /tmp and .hermes paths, reviews require a branch that exists in this checkout
 
 ## Open questions
 
