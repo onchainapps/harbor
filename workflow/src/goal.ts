@@ -39,6 +39,9 @@ export interface GoalState {
   doneWhen?: string;
   title?: string;
   evidence?: string;
+  /** Kanban task id when the goal was launched into Hermes's own goal loop. */
+  hermesTask?: string;
+  hermesBoard?: string;
 }
 
 export interface ParsedGoal {
@@ -278,6 +281,107 @@ export async function clearGoal(repo: string): Promise<boolean> {
   return had;
 }
 
+/* ------------------------------------------------------- hermes goal loop */
+
+export const GOAL_BOARD = "harbor-goals";
+
+export interface LaunchOpts {
+  /** Profile that runs the goal loop. */
+  profile: string;
+  board?: string;
+  maxTurns?: number;
+  /** Run the kanban dispatcher once after creating the card. */
+  dispatch?: boolean;
+  createdBy?: string;
+}
+
+export interface LaunchResult {
+  task: string;
+  board: string;
+  dispatched: boolean;
+  output: string;
+}
+
+function hermesRun(args: string[], cwd?: string): { code: number; out: string } {
+  const p = Bun.spawnSync(["hermes", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+  return { code: p.exitCode ?? 1, out: `${p.stdout.toString()}${p.stderr.toString()}`.trim() };
+}
+
+/**
+ * Launch the goal into Hermes's own goal loop.
+ *
+ * Harbor is a Hermes workflow, so it should not re-implement the loop Hermes already runs: `kanban create --goal`
+ * starts a worker that, after every turn, asks a judge whether the card's title+body is satisfied and — if not —
+ * continues in the same session until it is, or the turn budget is spent. Harbor keeps GOAL.md as the repo record and
+ * the board card as the runnable instance.
+ */
+export async function launchHermes(repo: string, opts: LaunchOpts): Promise<LaunchResult> {
+  const text = await readGoal(repo);
+  if (!text) throw new Error(`no ${GOAL_FILE} in ${repo} — set one first: harbor goal set <file|->`);
+  const state = await readState(repo);
+  if (state?.hermesTask) {
+    throw new Error(
+      `this goal is already launched as kanban task ${state.hermesTask} on board '${state.hermesBoard ?? GOAL_BOARD}' — ` +
+        `check it with \`hermes kanban --board ${state.hermesBoard ?? GOAL_BOARD} show ${state.hermesTask}\`, or \`harbor goal clear\``,
+    );
+  }
+  const parsed = parseGoal(text);
+  const board = opts.board ?? GOAL_BOARD;
+  const maxTurns = opts.maxTurns ?? 20;
+
+  // The board is created on demand; an existing one makes this a no-op we ignore.
+  hermesRun(["kanban", "boards", "create", board, "--name", "Harbor goals"]);
+
+  const title = parsed.title.slice(0, 200);
+  const bodyPath = join(repo, ".harbor", "goal-card.md");
+  await mkdir(dirname(bodyPath), { recursive: true });
+  await writeFile(bodyPath, text.trimEnd() + "\n");
+
+  const res = hermesRun([
+    "kanban",
+    "--board",
+    board,
+    "create",
+    title,
+    "--body-file",
+    bodyPath,
+    "--assignee",
+    opts.profile,
+    "--goal",
+    "--goal-max-turns",
+    String(maxTurns),
+    "--workspace",
+    `dir:${repo}`,
+    "--created-by",
+    opts.createdBy ?? "harbor",
+    "--idempotency-key",
+    `harbor-goal-${digestOf(text.trim())}`,
+  ]);
+  const task = /Created\s+(t_[A-Za-z0-9]+)/.exec(res.out)?.[1];
+  if (res.code !== 0 || !task) {
+    throw new Error(`kanban create failed: ${res.out.split("\n").slice(-3).join(" ")}`);
+  }
+
+  const st = state ?? {
+    status: "active" as const,
+    digest: digestOf(`${text.trim()}\n`),
+    created: new Date().toISOString(),
+    updated: new Date().toISOString(),
+    runs: 0,
+  };
+  st.hermesTask = task;
+  st.hermesBoard = board;
+  st.updated = new Date().toISOString();
+  await writeState(repo, st);
+
+  let dispatched = false;
+  if (opts.dispatch) {
+    const d = hermesRun(["kanban", "--board", board, "dispatch", "--max", "1"]);
+    dispatched = d.code === 0;
+  }
+  return { task, board, dispatched, output: res.out };
+}
+
 /* ---------------------------------------------------------------- prompt */
 
 /**
@@ -313,6 +417,7 @@ export function summariseGoal(state: GoalState | null, text: string | null): str
   if (state?.doneWhen ?? parsed?.doneWhen) lines.push(`done when: ${state?.doneWhen ?? parsed?.doneWhen}`);
   if (state) lines.push(`runs: ${state.runs} · updated ${state.updated}`);
   if (state?.evidence) lines.push(`evidence: ${state.evidence}`);
+  if (state?.hermesTask) lines.push(`hermes: kanban ${state.hermesTask} on board '${state.hermesBoard ?? GOAL_BOARD}'`);
   if (text && state && digestOf(text) !== state.digest) lines.push("note: GOAL.md was edited by hand since the state was written");
   return lines.join("\n");
 }
@@ -405,6 +510,25 @@ if (import.meta.main) {
     );
     console.log(`goal ${status} — recorded in ${GOAL_FILE} and ${MEMORY_FILE}`);
     console.log(`  ${state!.title}: ${evidence}`);
+    process.exit(0);
+  }
+
+  if (cmd === "launch") {
+    const profile = argOf(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "default";
+    const res = await launchHermes(repo, {
+      profile,
+      board: argOf(argv, "--board"),
+      maxTurns: Number(argOf(argv, "--max-turns") ?? "") || undefined,
+      dispatch: argv.includes("--dispatch"),
+    }).catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));
+    console.log(`goal launched into Hermes's goal loop`);
+    console.log(`  board ${res!.board} · task ${res!.task} · profile ${profile}`);
+    console.log(`  watch: hermes kanban --board ${res!.board} show ${res!.task}`);
+    console.log(
+      res!.dispatched
+        ? "  dispatched once — the worker runs the goal loop with a judge and a turn budget"
+        : `  next: hermes kanban --board ${res!.board} dispatch   (or run the kanban daemon)`,
+    );
     process.exit(0);
   }
 

@@ -95,6 +95,7 @@ the frontier belongs on the one screen a session always reads.
 | `sandbox` | `"bwrap"` — run each gate **step** with a read-only root and the worktree writable |
 | `agentSandbox` | `"bwrap"` — same for the **agent**: read-only root, `~/.hermes` + caches bound, worktree writable, network. Everything else in `$HOME` stays read-only |
 | `review` | **default on for any diff touching code** — a read-only reviewer that did not write it. `false` opts out; a docs-only diff is skipped unless `true` or `run --review` |
+| `reviewProfile` | profile that runs the reviewer (default: the run's profile). A separate profile is a cleaner second opinion |
 | `researchNotes` | summariser agents over the slice's `## Research` sources, in parallel (0 = off) |
 | `testsFirst` | two-author slice: an author writes the tests (peer-reviewed, proven red), a second agent implements until they pass |
 | `testCmd` | command that runs the tests — used for the red check. Required with `testsFirst` |
@@ -169,6 +170,21 @@ finds no goal in the repo sets one before the agent starts.
 
 Replacing an **active** goal needs `--force`; the error names the goal and its run count. `goal done` refuses to
 invent evidence, and appends the measurement to `MEMORY.md` — the same append-only why-log the rest of harbor reads.
+
+### `harbor goal launch` — hand the goal to Hermes's own loop
+
+harbor is a Hermes workflow, so it does not re-implement the goal loop. Launching the goal creates a kanban card with
+`--goal`, which runs a worker that judges the card's title+body after every turn and continues in the same session
+until satisfied or the turn budget is spent:
+
+```bash
+harbor goal launch --profile don-harbor --max-turns 20 [--dispatch]
+# → board harbor-goals · task t_ab12cd34 · profile don-harbor
+```
+
+`--dispatch` runs the kanban dispatcher once immediately; otherwise the daemon (or `hermes kanban dispatch`) picks it
+up. The task id and board are recorded in `.harbor/goal.state.json`, so `harbor goal status` shows the live card. Use
+`pursue` instead when "done" is a command you can run locally.
 
 ### `harbor pursue` — the engine
 
