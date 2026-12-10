@@ -104,6 +104,19 @@ function sh(cmd: string[], cwd = REPO): string {
   return p.stdout.toString().trim();
 }
 
+/**
+ * The test suite writes evidence, ledger lines and review records for throwaway repos (mkdtemp). Those are real files
+ * but not real work: a dashboard that counts them reports fixtures as activity. Anything under the OS temp dir is a
+ * fixture by construction — `run` always writes absolute repo paths.
+ */
+function isFixture(repoPath: string | undefined): boolean {
+  if (!repoPath) return false;
+  const p = resolve(repoPath);
+  // mkdtemp fixtures live under /tmp or the Hermes scratch/profile caches. A *missing* repo is not a fixture: the
+  // wild_west worktree is gone and its 33 ledger entries are still real history.
+  return p.startsWith(resolve("/tmp")) || p.includes("/.hermes/");
+}
+
 function readJson<T>(path: string): T | null {
   try {
     return JSON.parse(readFileSync(path, "utf8")) as T;
@@ -140,16 +153,20 @@ function evidence(): Verdict[] {
 function runs(): Run[] {
   const path = join(REPO, "runs.jsonl");
   if (!existsSync(path)) return [];
-  const lines = readFileSync(path, "utf8").split("\n").filter(Boolean).slice(-RUNS);
+  // Filter fixtures *before* slicing: the test suite appends its own runs to this ledger, so the last 80 lines can be
+  // 80 fixtures while 34 real runs sit further up.
+  const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
   const out: Run[] = [];
   for (const line of lines) {
     try {
-      out.push(JSON.parse(line) as Run);
+      const r = JSON.parse(line) as Run;
+      if (isFixture(r.repo)) continue;
+      out.push(r);
     } catch {
       /* one bad ledger line must not blank the dashboard */
     }
   }
-  return out.reverse();
+  return out.slice(-RUNS).reverse();
 }
 
 function queue(): State["queue"] {
@@ -210,9 +227,17 @@ function reviews(): State["reviews"] {
   const dir = join(REPO, ".harbor/reviews");
   const files = listFiles(dir, ".json");
   const out: State["reviews"] = { total: files.length, merge: 0, reject: 0, unparseable: 0, latest: [] };
-  for (const f of files.slice(0, 40)) {
+  // Unit tests write review records into the repo (`.harbor/reviews`), so a raw count is mostly fixtures. A record
+  // counts only if its head is a branch that exists in *this* checkout — that is the set an operator can act on.
+  const branches = new Set(
+    sh(["git", "branch", "--format=%(refname:short)"])
+      .split("\n")
+      .map((b) => b.trim())
+      .filter(Boolean),
+  );
+  for (const f of files) {
     const r = readJson<ReviewRecord>(join(dir, f));
-    if (!r?.verdict) continue;
+    if (!r?.verdict || !branches.has(r.head)) continue;
     out[r.verdict]++;
     if (out.latest.length < 6) out.latest.push(r);
   }
