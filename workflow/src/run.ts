@@ -222,6 +222,8 @@ async function main(): Promise<number> {
   // Review defaults ON: an agent that writes code gets a second reader that did not write it. `review: false` in the
   // recipe and `--no-review` are the only opt-outs; a docs-only diff is skipped unless `review: true` or `--review`.
   let wantReview: boolean | undefined = undefined;
+  /** Reviewer profile; empty = same as the run. A separate profile is a cleaner second opinion. */
+  let reviewProfile = "";
   let recipeResearchNotes = 0;
   let testsFirst = false;
   let testCmd = "";
@@ -236,6 +238,7 @@ async function main(): Promise<number> {
       skills = r.skills ?? [];
       agentSandbox = r.agentSandbox ?? "none";
       wantReview = r.review;
+      reviewProfile = r.reviewProfile ?? "";
       recipeResearchNotes = r.researchNotes ?? 0;
       testsFirst = r.testsFirst === true;
       testCmd = r.testCmd ?? "";
@@ -784,7 +787,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
         head: branch,
         sliceText,
         agentCmd: o.agent || undefined,
-        profile: o.profile || undefined,
+        profile: reviewProfile || o.profile || undefined,
       });
       log(`→ review: ${rv.verdict} · ${rv.diffBytes} bytes${rv.truncated ? " (truncated)" : ""} · ${rv.ms}ms`);
       for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);

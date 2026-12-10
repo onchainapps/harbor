@@ -14,6 +14,21 @@ The slice below is the whole job. Read it twice.
    never the acceptance criteria, never the gate.
 5. Stop when Acceptance is met. Do not improve adjacent code. Do not refactor what you were not asked to touch.
 
+## Delegate — a sub-agent is cheaper than a long context
+
+You have `delegate_task`. Use it: context is the scarce resource in a one-shot run, and a sub-agent gets a clean one.
+
+- **Reading to answer one question** — "where is X wired", "which call sites use Y", "what does this API return".
+  Delegate it; you want the answer, not the twenty files.
+- **Research** — an unfamiliar library, a spec, a source list. Ask for a short digest with `file:line` evidence.
+- **Tests** — a sub-agent writes the acceptance tests before you implement (that is what `testsFirst` does with a
+  separate agent).
+- **A self-review before you finish** — ask a fresh sub-agent to read your diff and try to reject it. Fix what it
+  finds, then stop.
+
+Rules: one narrow question per call; ask for evidence, not prose; never let a sub-agent commit, push, or work outside
+`Files`. If a delegation fails twice, do the work yourself — a third attempt is how context gets eaten.
+
 ## Hard rules
 
 - **Never merge, never push to main/master, never force-push, never publish, never deploy.** Push your branch

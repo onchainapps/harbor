@@ -11,6 +11,39 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.29.0] — 2026-12-06
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added
+
+- **`harbor goal launch` — the goal runs in Hermes's own loop, not harbor's.** Harbor is a Hermes workflow, so it
+  should not re-implement the loop Hermes already has. `launch` creates a kanban card with `--goal`: a worker judges
+  the card's title+body after every turn and continues in the same session until the judge agrees, the turn budget is
+  spent, or it is blocked. The task id and board are recorded in `.harbor/goal.state.json`, so `harbor goal status`
+  shows the live card; `--dispatch` runs the dispatcher once, otherwise the daemon picks it up.
+
+  Verified end to end: `goal_mode=1`, `goal_max_turns=3`, `workspace_kind=dir` → the repo, `assignee=don-harbor`,
+  `created_by=harbor` in `kanban.db` (probe card archived afterwards).
+
+  `pursue` does not go away: it is for goals whose "done" is a command that can run locally. `launch` is for goals an
+  agent has to work toward over many turns.
+
+- **Sub-agents are the encouraged default.** The run prompt now tells the agent to `delegate_task` for
+  read-to-answer-one-question, research, test authoring, and a self-review of its own diff — with the rules that make
+  delegation pay (one narrow question, evidence not prose, no commits from a sub-agent, two failures means do it
+  yourself). Harbor's own phases already are separate agents: the reviewer and the `## Research` summarisers.
+
+- **`reviewProfile` in a recipe** — run the reviewer under a different profile than the author. Same code, different
+  context: the reviewer does not inherit the implementer's history.
+
+### Fixed
+
+- **`harbor` on PATH was hijacked by a stray clone.** `~/.local/bin/harbor` pointed at
+  `/media/bakon/data/Dev/onchainapps/harbor` while `~/.bun/bin/harbor` pointed at the canonical checkout; whichever won
+  the PATH race decided which harbor ran. The launcher now pins the canonical path (and `bun link` in the canonical
+  repo fixes the bun-managed one). This is the MEMORY gotcha, hit for real.
+
 ## [0.28.0] — 2026-12-06
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`. **A reviewer now runs by

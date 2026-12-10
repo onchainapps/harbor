@@ -74,7 +74,7 @@ function usage(): void {
   harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
   harbor ledger [report|append --json '<rec>']
   harbor skills add <git-url> | sync [--check] | list | remove <name>
-  harbor goal set <file|-> | show | status | done "<evidence>" | clear
+  harbor goal set <file|-> | show | status | launch | done "<evidence>" | clear
   harbor pursue [--repo DIR] [--max-runs N] [--profile AGENT] [--dry-run]
   harbor slices
   harbor new <slug> "<title>"

@@ -105,6 +105,14 @@ Every run whose diff touches **code** is reviewed by a second agent that did not
 fails the run and opens nothing. `merge --policy reviewed` (the default) also refuses to merge a branch with no review
 record, so the review cannot be skipped by accident.
 
+## Sub-agents
+
+Harbor already runs separate agent processes for the phases that benefit from a clean context: the reviewer, and the
+`## Research` summarisers. Inside a single run, tell the agent to delegate too (`delegate_task`): read-to-answer-one-
+question, research, test authoring, and a self-review of its own diff. A sub-agent returns a summarised answer with
+`file:line` evidence; the main context stays on the slice. Rules: one narrow question per call, evidence not prose,
+no commits or pushes from a sub-agent, and two failures means do it yourself.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment

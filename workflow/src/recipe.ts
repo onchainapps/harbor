@@ -73,6 +73,8 @@ export interface Recipe {
    * this is `true` or the run passes `--review`.
    */
   review?: boolean;
+  /** Profile that runs the reviewer. Defaults to the run's profile; another profile gives the reviewer its own context. */
+  reviewProfile?: string;
   /**
    * Two-author slices: one agent writes the tests (peer-reviewed, proven red), a second implements until they pass.
    * Requires `protect` to cover `testPaths`, or the implementer could edit the tests it is graded by.
