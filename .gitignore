@@ -4,3 +4,4 @@ node_modules/
 runs.jsonl
 *.log
 .DS_Store
+dashboard/dist/

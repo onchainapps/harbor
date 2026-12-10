@@ -65,6 +65,18 @@ harbor lesson "<what happened; cost; rule>"
 `.harbor/evidence/<ISO>-<recipe>-<digest>.json`, where `digest` is `sha256` over the record body — edit the file
 and the digest in its name no longer matches.
 
+### Dashboard
+
+```bash
+bun run dashboard:build     # cd dashboard && bun install && vite build
+bun run dashboard           # http://localhost:8788 — API + built UI
+# or dev: (cd dashboard && bun server.ts) + (cd dashboard && bun run dev)  → 5173, API proxied
+```
+
+Read-only: gate verdict + per-step timings, pass-rate sparkline, 24h runs, ledger table, queue, standing goal and its
+checks, review split, and `MEMORY.md`'s open questions. Tabs are hash links (`#Runs`, `#Goal`, …). No mutations — merge
+and run stay in the CLI, where they are gated and recorded.
+
 When the repo has a `MEMORY.md`, the verdict also carries `openQuestions`: the newest three entries from
 `## Open questions`, printed under PASS/FAIL (and into the `--pr` block and the `run` log). They are context for the
 next slice and never affect pass/fail. A gate that is green on an unusable build is exactly the case this is for:
