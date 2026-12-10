@@ -1,21 +1,30 @@
 #!/usr/bin/env bun
 /**
- * server.ts — harbor's dashboard API + static host.
+ * server.ts — harbor's dashboard API + static host. One page, many projects.
  *
  * Read-only on purpose: the dashboard shows what the gate said, what the loop did and what is queued. Anything that
  * changes state stays in the CLI, where it is gated and recorded — a dashboard button that merges is how a verification
  * workflow stops being one.
  *
- *   bun server.ts            # http://localhost:8788  (serves dist/ if built, else a build hint)
+ *   bun server.ts                 # http://localhost:8788
  *   PORT=9000 bun server.ts
  *
- *   GET /api/state           everything the UI needs, one round trip
- *   GET /api/evidence/:digest  one verdict record
- *   GET /api/health          liveness
+ *   GET /api/projects             which repos harbor knows about, and why it knows them
+ *   GET /api/state?p=<repo path>  everything the UI needs for one project, one round trip
+ *   GET /api/evidence/:digest     one verdict record
+ *   GET /api/health               liveness
+ *
+ * Where the data comes from — no database, no agent in the loop:
+ *   projects      workflow/recipes/*.json → `repo`, plus distinct `repo` values in runs.jsonl, plus harbor itself
+ *   gate          .harbor/evidence/*.json filtered by `verdict.repo`
+ *   runs          runs.jsonl filtered by `repo`
+ *   queue/goal    <project>/tasks/*.md, <project>/GOAL.md + <project>/.harbor/goal.state.json
+ *   memory        <project>/MEMORY.md
+ *   reviews       .harbor/reviews/*.json, attributed by "does this head branch exist in that project"
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const HERE = import.meta.dir;
 const REPO = resolve(HERE, "..");
@@ -56,8 +65,6 @@ interface Run {
   ms: number;
   review?: string;
   ts: string;
-  tokens?: number;
-  costUsd?: number;
 }
 
 interface ReviewRecord {
@@ -68,18 +75,27 @@ interface ReviewRecord {
   truncated: boolean;
   ms: number;
   reasons: string[];
-  savedTo?: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  exists: boolean;
+  recipes: string[];
+  /** Where harbor learned this project exists. */
+  seenIn: ("recipe" | "ledger" | "self")[];
 }
 
 interface State {
+  project: Project;
   meta: {
-    version: string;
+    harborVersion: string;
     head: string;
     branch: string;
     dirty: boolean;
-    repo: string;
     now: string;
-    dist: boolean;
+    hasGit: boolean;
   };
   gate: Verdict | null;
   history: Verdict[];
@@ -99,21 +115,21 @@ interface State {
   memory: { openQuestions: string[]; decisions: number; deadEnds: number; gotchas: number };
 }
 
+/* ---------------------------------------------------------------- helpers */
+
 function sh(cmd: string[], cwd = REPO): string {
   const p = Bun.spawnSync(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
   return p.stdout.toString().trim();
 }
 
 /**
- * The test suite writes evidence, ledger lines and review records for throwaway repos (mkdtemp). Those are real files
- * but not real work: a dashboard that counts them reports fixtures as activity. Anything under the OS temp dir is a
- * fixture by construction — `run` always writes absolute repo paths.
+ * The test suite writes evidence, ledger lines and review records for mkdtemp repos. Those are real files but not
+ * real work: a dashboard that counts them reports fixtures as activity. A *missing* repo is not a fixture — the
+ * wild_west worktree is gone and its ledger entries are still real history.
  */
 function isFixture(repoPath: string | undefined): boolean {
   if (!repoPath) return false;
   const p = resolve(repoPath);
-  // mkdtemp fixtures live under /tmp or the Hermes scratch/profile caches. A *missing* repo is not a fixture: the
-  // wild_west worktree is gone and its 33 ledger entries are still real history.
   return p.startsWith(resolve("/tmp")) || p.includes("/.hermes/");
 }
 
@@ -136,41 +152,108 @@ function listFiles(dir: string, ext: string): string[] {
   }
 }
 
-function evidence(): Verdict[] {
+function sameRepo(a: string | undefined, b: string): boolean {
+  if (!a) return false;
+  return resolve(a) === resolve(b);
+}
+
+/* --------------------------------------------------------------- projects */
+
+let cache: { at: number; list: Project[] } | null = null;
+
+function readRecipes(): { name: string; repo?: string }[] {
+  const dir = join(REPO, "workflow/recipes");
+  const out: { name: string; repo?: string }[] = [];
+  for (const f of listFiles(dir, ".json")) {
+    const r = readJson<{ name?: string; repo?: string }>(join(dir, f));
+    if (r) out.push({ name: r.name ?? f.replace(/\.json$/, ""), repo: r.repo });
+  }
+  return out;
+}
+
+export function discoverProjects(): Project[] {
+  if (cache && Date.now() - cache.at < 5000) return cache.list;
+  const byPath = new Map<string, Project>();
+  const add = (path: string, name: string, seen: Project["seenIn"][number], recipe?: string) => {
+    const id = resolve(path);
+    const p = byPath.get(id) ?? { id, name, path: id, exists: existsSync(id), recipes: [], seenIn: [] };
+    if (!p.seenIn.includes(seen)) p.seenIn.push(seen);
+    if (recipe && !p.recipes.includes(recipe)) p.recipes.push(recipe);
+    byPath.set(id, p);
+  };
+
+  // 1. A recipe that targets a repo is a project. This is the only place harbor records "this repo is gatEed".
+  for (const r of readRecipes()) {
+    if (r.repo && !isFixture(r.repo)) add(r.repo, basename(resolve(r.repo)), "recipe", r.name);
+  }
+  // 2. A repo with ledger entries is a project even if its recipe was removed.
+  const ledger = join(REPO, "runs.jsonl");
+  if (existsSync(ledger)) {
+    for (const line of readFileSync(ledger, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const r = JSON.parse(line) as Run;
+        if (!r.repo || isFixture(r.repo)) continue;
+        add(r.repo, basename(resolve(r.repo)), "ledger");
+      } catch {
+        /* one bad line must not hide the projects */
+      }
+    }
+  }
+  // 3. Harbor is always a project.
+  add(REPO, "harbor", "self", "harbor");
+  const self = byPath.get(REPO);
+  if (self) self.name = "harbor";
+
+  const list = [...byPath.values()].sort((a, b) => {
+    if (a.id === REPO) return -1;
+    if (b.id === REPO) return 1;
+    return a.name.localeCompare(b.name);
+  });
+  cache = { at: Date.now(), list };
+  return list;
+}
+
+function projectByPath(id: string | null): Project | null {
+  const list = discoverProjects();
+  if (!id) return list[0] ?? null;
+  return list.find((p) => p.id === resolve(id)) ?? null;
+}
+
+/* ---------------------------------------------------------------- readers */
+
+function evidenceFor(project: string): Verdict[] {
   const dir = join(REPO, ".harbor/evidence");
   const out: Verdict[] = [];
-  for (const f of listFiles(dir, ".json").slice(0, HISTORY * 4)) {
+  for (const f of listFiles(dir, ".json").slice(0, HISTORY * 80)) {
     const v = readJson<Verdict>(join(dir, f));
     if (!v || !v.verdict) continue;
-    // Test runs write evidence for throwaway repos; the dashboard is about *this* repo's gate.
-    if (v.repo && resolve(v.repo) !== REPO) continue;
+    if (!sameRepo(v.repo, project)) continue;
     out.push(v);
     if (out.length >= HISTORY) break;
   }
   return out;
 }
 
-function runs(): Run[] {
+function runsFor(project: string): Run[] {
   const path = join(REPO, "runs.jsonl");
   if (!existsSync(path)) return [];
-  // Filter fixtures *before* slicing: the test suite appends its own runs to this ledger, so the last 80 lines can be
-  // 80 fixtures while 34 real runs sit further up.
-  const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
   const out: Run[] = [];
-  for (const line of lines) {
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (!line.trim()) continue;
     try {
       const r = JSON.parse(line) as Run;
-      if (isFixture(r.repo)) continue;
+      if (isFixture(r.repo) || !sameRepo(r.repo, project)) continue;
       out.push(r);
     } catch {
-      /* one bad ledger line must not blank the dashboard */
+      /* skip */
     }
   }
   return out.slice(-RUNS).reverse();
 }
 
-function queue(): State["queue"] {
-  const dir = join(REPO, "tasks");
+function queueFor(project: string): State["queue"] {
+  const dir = join(project, "tasks");
   const out: State["queue"] = [];
   let files: string[] = [];
   try {
@@ -190,8 +273,8 @@ function queue(): State["queue"] {
   return out;
 }
 
-function goal(): State["goal"] {
-  const text = existsSync(join(REPO, "GOAL.md")) ? readFileSync(join(REPO, "GOAL.md"), "utf8") : null;
+function goalFor(project: string): State["goal"] {
+  const text = existsSync(join(project, "GOAL.md")) ? readFileSync(join(project, "GOAL.md"), "utf8") : null;
   if (!text) return null;
   const state = readJson<{
     status?: string;
@@ -199,7 +282,7 @@ function goal(): State["goal"] {
     evidence?: string;
     hermesTask?: string;
     hermesBoard?: string;
-  }>(join(REPO, ".harbor/goal.state.json"));
+  }>(join(project, ".harbor/goal.state.json"));
   const checks: string[] = [];
   for (const m of text.matchAll(/^CHECK\s*:\s*(.+)$/gim)) checks.push(m[1]!.trim());
   const block = /^##\s+Checks\b[^\n]*\n([\s\S]*?)(?=\n##\s|\n[A-Z][A-Z ]{2,}\s*:|\s*$)/im.exec(text);
@@ -223,14 +306,16 @@ function goal(): State["goal"] {
   };
 }
 
-function reviews(): State["reviews"] {
+function reviewsFor(project: string): State["reviews"] {
   const dir = join(REPO, ".harbor/reviews");
   const files = listFiles(dir, ".json");
   const out: State["reviews"] = { total: files.length, merge: 0, reject: 0, unparseable: 0, latest: [] };
-  // Unit tests write review records into the repo (`.harbor/reviews`), so a raw count is mostly fixtures. A record
-  // counts only if its head is a branch that exists in *this* checkout — that is the set an operator can act on.
+  // A missing repo cannot answer "which branches exist" — and `git -C <gone>` throws, which used to 500 the page.
+  if (!existsSync(project)) return out;
+  // A review record carries no repo, only a head branch — attribute it to the project that still has that branch.
+  // Unit tests write records into this repo, so a raw count is mostly fixtures.
   const branches = new Set(
-    sh(["git", "branch", "--format=%(refname:short)"])
+    sh(["git", "branch", "--format=%(refname:short)"], project)
       .split("\n")
       .map((b) => b.trim())
       .filter(Boolean),
@@ -244,12 +329,11 @@ function reviews(): State["reviews"] {
   return out;
 }
 
-function memory(): State["memory"] {
-  const path = join(REPO, "MEMORY.md");
+function memoryFor(project: string): State["memory"] {
+  const path = join(project, "MEMORY.md");
   const out: State["memory"] = { openQuestions: [], decisions: 0, deadEnds: 0, gotchas: 0 };
   if (!existsSync(path)) return out;
-  const text = readFileSync(path, "utf8");
-  const lines = text.split("\n");
+  const lines = readFileSync(path, "utf8").split("\n");
   const section = (name: string): string => {
     const start = lines.findIndex((l) => l.trim() === `## ${name}`);
     if (start < 0) return "";
@@ -274,28 +358,31 @@ function memory(): State["memory"] {
   return out;
 }
 
-function state(): State {
+function stateFor(project: Project): State {
   const pkg = readJson<{ version?: string }>(join(REPO, "package.json")) ?? {};
-  const history = evidence();
+  const hasGit = project.exists && existsSync(join(project.path, ".git"));
+  const history = evidenceFor(project.path);
   return {
+    project,
     meta: {
-      version: pkg.version ?? "0.0.0",
-      head: sh(["git", "rev-parse", "--short", "HEAD"]) || "no git",
-      branch: sh(["git", "rev-parse", "--abbrev-ref", "HEAD"]) || "?",
-      dirty: sh(["git", "status", "--porcelain"]).length > 0,
-      repo: REPO,
+      harborVersion: pkg.version ?? "0.0.0",
+      head: hasGit ? sh(["git", "rev-parse", "--short", "HEAD"], project.path) || "no git" : "no git",
+      branch: hasGit ? sh(["git", "rev-parse", "--abbrev-ref", "HEAD"], project.path) || "?" : "—",
+      dirty: hasGit ? sh(["git", "status", "--porcelain"], project.path).length > 0 : false,
       now: new Date().toISOString(),
-      dist: existsSync(DIST),
+      hasGit,
     },
     gate: history[0] ?? null,
     history,
-    runs: runs(),
-    queue: queue(),
-    goal: goal(),
-    reviews: reviews(),
-    memory: memory(),
+    runs: runsFor(project.path),
+    queue: queueFor(project.path),
+    goal: goalFor(project.path),
+    reviews: reviewsFor(project.path),
+    memory: memoryFor(project.path),
   };
 }
+
+/* ------------------------------------------------------------------ http */
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -313,16 +400,34 @@ const server = Bun.serve({
     const url = new URL(req.url);
 
     if (url.pathname === "/api/health") return Response.json({ ok: true, repo: REPO });
-    if (url.pathname === "/api/state") {
-      const body = JSON.stringify(state(), null, 2);
-      return new Response(body, {
+    if (url.pathname === "/api/projects") {
+      return new Response(JSON.stringify({ harbor: REPO, projects: discoverProjects() }), {
         headers: { "content-type": "application/json", "cache-control": "no-store" },
       });
     }
+    if (url.pathname === "/api/state") {
+      const p = projectByPath(url.searchParams.get("p"));
+      if (!p) return new Response(`unknown project: ${url.searchParams.get("p")}`, { status: 404 });
+      try {
+        return new Response(JSON.stringify(stateFor(p), null, 2), {
+          headers: { "content-type": "application/json", "cache-control": "no-store" },
+        });
+      } catch (err) {
+        // A dashboard that 500s on one bad repo hides every other panel with it.
+        return new Response(
+          JSON.stringify({ error: err instanceof Error ? err.message : String(err), project: p }),
+          { status: 500, headers: { "content-type": "application/json" } },
+        );
+      }
+    }
     if (url.pathname.startsWith("/api/evidence/")) {
       const digest = url.pathname.split("/").pop() ?? "";
-      const v = evidence().find((x) => x.digest === digest || x.digest.startsWith(digest));
-      return v ? Response.json(v) : new Response("not found", { status: 404 });
+      const dir = join(REPO, ".harbor/evidence");
+      for (const f of listFiles(dir, ".json")) {
+        const v = readJson<Verdict>(join(dir, f));
+        if (v && (v.digest === digest || v.digest.startsWith(digest))) return Response.json(v);
+      }
+      return new Response("not found", { status: 404 });
     }
 
     // Static: dist/ if built, otherwise explain how to build.
@@ -334,13 +439,16 @@ const server = Bun.serve({
     }
     if (!existsSync(DIST)) {
       return new Response(
-        `harbor dashboard: not built yet\n\n  cd dashboard && bun install && bun run build\n  bun server.ts\n\nAPI is live: /api/state\n`,
+        `harbor dashboard: not built yet\n\n  cd dashboard && bun install && bun run build\n  bun server.ts\n\nAPI is live: /api/projects, /api/state\n`,
         { headers: { "content-type": "text/plain; charset=utf-8" } },
       );
     }
-    const index = join(DIST, "index.html");
-    return new Response(Bun.file(index), { headers: { "content-type": "text/html; charset=utf-8" } });
+    return new Response(Bun.file(join(DIST, "index.html")), {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
   },
 });
 
-console.log(`harbor dashboard → http://localhost:${server.port}  (repo ${REPO}${existsSync(DIST) ? "" : ", dist not built"})`);
+console.log(
+  `harbor dashboard → http://localhost:${server.port}  (${discoverProjects().length} project(s), repo ${REPO})`,
+);

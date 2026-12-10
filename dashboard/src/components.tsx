@@ -49,8 +49,18 @@ export interface ReviewRecord {
   reasons: string[];
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  exists: boolean;
+  recipes: string[];
+  seenIn: ("recipe" | "ledger" | "self")[];
+}
+
 export interface State {
-  meta: { version: string; head: string; branch: string; dirty: boolean; repo: string; now: string; dist: boolean };
+  project: Project;
+  meta: { harborVersion: string; head: string; branch: string; dirty: boolean; now: string; hasGit: boolean };
   gate: Verdict | null;
   history: Verdict[];
   runs: Run[];
