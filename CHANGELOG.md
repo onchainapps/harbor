@@ -11,6 +11,32 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.36.0] — 2026-12-11
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.
+
+### Added
+
+- **`harbor watch --goal` — one scheduler, two policies.** The default policy picks the next eligible slice; `--goal`
+  advances the repo's standing goal by one budget unit per cycle using the same engine `pursue` uses, and stops when
+  the goal is met. `goalStep()` is exported so the wiring is testable without an armed repo (the loop itself still
+  refuses to start unarmed, which is correct).
+
+- **Aiken preset is a real Cardano gate.** `harbor init` now writes `aiken fmt --check`, `aiken check`, `aiken build`,
+  and when `plutus.json` exists the build step becomes a **probe against `gate/goldens/plutus.json`** — the blueprint is
+  a golden file with a build attached. `init` seeds the golden from the current build so the first gate is not red for
+  the wrong reason; an intentional validator change then shows as a reviewable diff.
+
+- **`doctor` names unreferenced salvage patches.** A `.harbor/salvage/*.patch` that no `runs.jsonl` line points at is
+  a rescue nobody applied: `! [salvage] 1 patch(es) no run references — apply or delete; oldest … (12d)`. `--strict`
+  makes it block, so a rescue from last month cannot rot silently. `HARBOR_SALVAGE_DIR` / `HARBOR_LEDGER` make it
+  testable.
+
+### Tests
+
+- 4 watch-goal tests (satisfied goal spends no run, no checks stops, empty queue stops, no goal is a named stop) and
+  2 init/doctor additions (blueprint probe + seeding, referenced vs unreferenced patch). 193 total.
+
 ## [0.35.0] — 2026-12-11
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`; `bun run dashboard:build`

@@ -44,7 +44,7 @@ harbor gate <recipe> [--pr] [--json]   # 0 pass · 1 fail · 2 usage
 harbor status [--repo <path>] [--profile <name>] [--json]  # armed + queue + last gate
 harbor recipe list | show <name>       # recipes, resolved through extends
 harbor merge --repo <path> [--max N]   # drain night/* through the gate; stops at first failure
-harbor watch --repo <path> [--once]    # the loop: pick → run → merge → wait
+harbor watch --repo <path> [--once] [--goal]  # the loop: pick → run → merge → wait; --goal advances GOAL.md
 harbor init --repo <path> [--name slug] # write a recipe for a repo you have never seen (bun · go · cargo · cardano-node · **aiken** · **cabal/Plutus**)
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
@@ -112,12 +112,14 @@ invisible to a generic detector:
 
 | detected | steps written |
 |---|---|
-| `aiken.toml` or `*.ak` | `aiken check`, `aiken build` |
+| `aiken.toml` or `*.ak` | `aiken fmt --check`, `aiken check`, `aiken build` — and when `plutus.json` exists, `build` becomes a **probe against `gate/goldens/plutus.json`** (the blueprint is exactly a golden file; `init` seeds it from the current build) |
 | `cabal.project` / `*.cabal` (Plutus) | `cabal build all`, `cabal test all` (1800 s timeouts) |
 | `Cargo.toml` + `crates/`, `node/src` | labelled `cardano-node`; `cargo check` / `cargo test` |
 
 `doctor` also checks the Hermes side now: the CLI answers (`✓ hermes cli …`) and this profile has a skills directory.
-Those are warnings, not failures — the gate works without an agent; `run`/`watch` do not.
+Those are warnings, not failures — the gate works without an agent; `run`/`watch` do not. `doctor` also names salvage
+patches no run references (`! [salvage] 1 patch(es) no run references — oldest … (12d)`), so a rescue from last month
+cannot rot silently; `--strict` makes it block.
 
 ### Dashboard
 

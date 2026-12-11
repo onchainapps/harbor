@@ -8,7 +8,7 @@
  * Usage: bun workflow/src/doctor.ts --repo <path> [--max-age-min 720] [--json]
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listRecipes, pickGate } from "./recipe.ts";
 
@@ -275,6 +275,47 @@ add(
   existsSync(skillsDir) ? "ok" : "warn",
   existsSync(skillsDir) ? `${profile}: skills dir present` : `${profile}: no skills dir — harbor skill install --profile ${profile}`,
 );
+
+/* --- salvage: a rescue nobody applied is work waiting to rot --- */
+
+const salvageDir = process.env.HARBOR_SALVAGE_DIR ?? join(ROOT, ".harbor/salvage");
+if (existsSync(salvageDir)) {
+  const patches = readdirSync(salvageDir).filter((f) => f.endsWith(".patch"));
+  if (patches.length) {
+    // A patch is "referenced" when a ledger line points at it — that is the run that produced it, and its branch is
+    // the thing a human would apply. Anything left over is a rescue from an earlier session nobody picked up.
+    const referenced = new Set<string>();
+    const ledger = process.env.HARBOR_LEDGER ?? join(ROOT, "runs.jsonl");
+    if (existsSync(ledger)) {
+      for (const line of readFileSync(ledger, "utf8").split("\n")) {
+        if (!line.trim()) continue;
+        try {
+          const rec = JSON.parse(line) as { salvaged?: { patch?: string } };
+          if (rec.salvaged?.patch) referenced.add(rec.salvaged.patch.split("/").pop() ?? "");
+        } catch {
+          /* a bad ledger line does not hide the patches */
+        }
+      }
+    }
+    const unreferenced = patches.filter((p) => !referenced.has(p));
+    const oldest = unreferenced
+      .map((p) => {
+        try {
+          return { p, days: Math.floor((Date.now() - Bun.file(join(salvageDir, p)).lastModified) / 86_400_000) };
+        } catch {
+          return { p, days: 0 };
+        }
+      })
+      .sort((a, b) => b.days - a.days)[0];
+    add(
+      "salvage",
+      unreferenced.length ? "warn" : "ok",
+      unreferenced.length
+        ? `${unreferenced.length} patch(es) no run references — apply or delete; oldest ${oldest!.p} (${oldest!.days}d)`
+        : `${patches.length} patch(es), all referenced by a run`,
+    );
+  }
+}
 
 /* --- report --- */
 

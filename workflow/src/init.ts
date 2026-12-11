@@ -14,14 +14,14 @@
 
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
 const RECIPES = join(ROOT, "workflow/recipes");
 
 interface Detected {
-  steps: { id: string; cmd: string; timeoutSec: number }[];
+  steps: { id: string; cmd: string; timeoutSec: number; probe?: string; golden?: string; tol?: string }[];
   bootstrap: string[];
   base: string;
   evidence: string[];
@@ -74,9 +74,16 @@ export function detect(repo: string): Detected {
 
   if (template === "cardano-aiken") {
     // `aiken check` runs the type checker *and* the tests written in validators/tests; `build` compiles the blueprint.
+    steps.push({ id: "fmt", cmd: "aiken fmt --check", timeoutSec: 120 });
     steps.push({ id: "check", cmd: "aiken check", timeoutSec: 600 });
-    steps.push({ id: "build", cmd: "aiken build", timeoutSec: 600 });
-    evidence.push("aiken.toml or *.ak present");
+    // The blueprint is a golden file with a build attached: if it exists, pin it, so a change to the compiled
+    // validators shows up as a diff in evidence instead of a surprise at deploy.
+    steps.push(
+      has(repo, "plutus.json")
+        ? { id: "build", cmd: "aiken build", probe: "plutus.json", golden: "gate/goldens/plutus.json", timeoutSec: 600 }
+        : { id: "build", cmd: "aiken build", timeoutSec: 600 },
+    );
+    evidence.push("aiken.toml or *.ak present", has(repo, "plutus.json") ? "blueprint pinned as a golden" : "no plutus.json yet");
     return { steps, bootstrap, base: baseOf(repo), evidence };
   }
 
@@ -131,6 +138,16 @@ function baseOf(repo: string): string {
   return has(repo, ".git/refs/heads/main") ? "main" : has(repo, ".git/refs/heads/master") ? "master" : "main";
 }
 
+/** Seed `gate/goldens/plutus.json` from the current blueprint, so the first gate can pass. */
+export async function seedBlueprintGolden(repo: string): Promise<string | null> {
+  const blueprint = join(repo, "plutus.json");
+  const golden = join(repo, "gate/goldens/plutus.json");
+  if (!existsSync(blueprint) || existsSync(golden)) return null;
+  await mkdir(dirname(golden), { recursive: true });
+  await Bun.write(golden, Bun.file(blueprint));
+  return golden;
+}
+
 if (import.meta.main) {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -182,6 +199,11 @@ if (import.meta.main) {
   await mkdir(RECIPES, { recursive: true });
   await Bun.write(path, `${JSON.stringify(recipe, null, 2)}\n`);
   await mkdir(join(repo, ".harbor"), { recursive: true });
+
+  // Seed the blueprint golden from the current build, so the first gate can pass. The next intentional change to the
+  // validators then shows up as a reviewable diff (or is accepted with HARBOR_UPDATE_GOLDEN=1).
+  const seeded = await seedBlueprintGolden(repo);
+  if (seeded) console.log(`  seeded:   ${seeded.replace(`${repo}/`, "")} from the current blueprint\n`);
 
   console.log(`wrote ${path}\n`);
   console.log(`  detected: ${d.evidence.join("\n            ")}`);

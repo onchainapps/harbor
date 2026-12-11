@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -93,6 +93,43 @@ describe("doctor clean line", () => {
       expect(lenient.json.strict).toBe(false);
       expect(strict.json.strict).toBe(true);
       expect(strict.code).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an unreferenced salvage patch is a warning; a referenced one is ok", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "harbor-salvage-check-"));
+    const patches = join(dir, "patches");
+    const ledger = join(dir, "runs.jsonl");
+    await mkdir(patches, { recursive: true });
+    await writeFile(join(patches, "20261201T000000Z-old.patch"), "diff --git a/x b/x\n");
+    await writeFile(ledger, "");
+
+    const run = async (extra: string[]) => {
+      const p = Bun.spawn(["bun", DOCTOR, "--repo", REPO, "--json", ...extra], {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env, HARBOR_SALVAGE_DIR: patches, HARBOR_LEDGER: ledger },
+      });
+      const out = await new Response(p.stdout).text();
+      return { code: await p.exited, json: JSON.parse(out) as { checks: { id: string; level: string; detail: string }[] } };
+    };
+
+    try {
+      const loose = await run([]);
+      const check = loose.json.checks.find((c) => c.id === "salvage");
+      expect(check?.level).toBe("warn");
+      expect(check?.detail).toContain("no run references");
+      const strict = await run(["--strict"]);
+      expect(strict.code).toBe(1);
+
+      // Reference it from the ledger: the run that produced it points at the patch.
+      await writeFile(ledger, `${JSON.stringify({ slice: "x", verdict: "pass", salvaged: { patch: join(patches, "20261201T000000Z-old.patch") } })}\n`);
+      const referenced = await run([]);
+      const ok = referenced.json.checks.find((c) => c.id === "salvage");
+      expect(ok?.level).toBe("ok");
+      expect(ok?.detail).toContain("all referenced");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
