@@ -36,6 +36,8 @@ export interface RunRecord {
   costUsd?: number;
   pr?: string;
   review?: "merged" | "rejected" | "pending";
+  /** Set when the worktree carried uncommitted work at cleanup: where it went, and the patch that survives it. */
+  salvaged?: { branch?: string; patch?: string; files?: number };
 }
 
 export async function append(record: RunRecord): Promise<RunRecord> {
