@@ -75,6 +75,7 @@ function usage(): void {
   harbor ledger [report|append --json '<rec>']
   harbor skills add <git-url> | sync [--check] | list | remove <name>
   harbor goal set <file|-> | show | status | launch | done "<evidence>" | clear
+  harbor salvage --repo <tree> [--slug name]
   harbor pursue [--repo DIR] [--max-runs N] [--profile AGENT] [--dry-run]
   harbor slices
   harbor new <slug> "<title>"
@@ -132,6 +133,10 @@ async function main(): Promise<number> {
     case "goal":
       // `harbor goal set|show|status|done|clear` — the standing intent, carried into every run's prompt.
       return run("goal.ts", rest);
+
+    case "salvage":
+      // `harbor salvage --repo <tree>` — commit a dirty tree to wip/* and export a patch before anything removes it.
+      return run("salvage.ts", rest);
 
     case "pursue":
       // The goal engine: checks decide, slices are the unit of work, the budget is the backstop.

@@ -27,6 +27,7 @@ import { runKey } from "./paths.ts";
 import { runReview, shouldReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
+import { removeWorktree, salvage } from "./salvage.ts";
 import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -878,7 +879,35 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     log(`→ local only: review with \`git -C ${o.repo} log --oneline ${baseSha.slice(0, 8)}..${branch}\``);
   }
 
-  // 6. ledger
+  // 6. cleanup + salvage. This runs BEFORE the ledger line, because a salvage is part of the outcome: a worktree that
+  // was carrying uncommitted work is exactly what has been lost before (issue #11). Never delete it — commit to
+  // `wip/*`, export a patch, then remove.
+  let salvaged: { branch?: string; patch?: string; files?: number } | null = null;
+  if (!o.keep) {
+    if (verdict === "pass" || o.dryRun) {
+      const first = removeWorktree(o.repo, wt);
+      if (first.removed) {
+        log("→ worktree removed (branch kept; PR is the artifact)");
+      } else {
+        const s = await salvage(wt, { slug }).catch((err: unknown) => {
+          logWarn(`! salvage failed: ${err instanceof Error ? err.message : String(err)}`);
+          return null;
+        });
+        if (s?.status === "saved") {
+          salvaged = { branch: s.branch, patch: s.patch, files: s.files };
+          log(`→ salvage: ${s.files} unsaved file(s) → ${s.branch}${s.patch ? ` · patch ${s.patch}` : ""}`);
+          if (verdict === "pass") status = "dirty";
+        }
+        const second = removeWorktree(o.repo, wt);
+        if (second.removed) log("→ worktree removed after salvage");
+        else logWarn(`! worktree kept for inspection: ${wt}`);
+      }
+    } else {
+      log(`→ worktree kept for inspection: ${wt}`);
+    }
+  }
+
+  // 7. ledger
   const rec: RunRecord = {
     slice: slug,
     recipe: o.recipe || "-",
@@ -890,19 +919,10 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     ...(tokensUsed ? { tokens: tokensUsed } : {}),
     ...(costUsd ? { costUsd } : {}),
     ...(pr ? { pr } : {}),
+    ...(salvaged ? { salvaged } : {}),
     review: "pending",
   };
   await append(rec);
-
-  // 7. cleanup. A dry run is a rehearsal: it never leaves a worktree behind, pass or fail.
-  if (!o.keep) {
-    if (verdict === "pass" || o.dryRun) {
-      await sh(o.repo, ["git", "worktree", "remove", "--force", wt]);
-      log("→ worktree removed (branch kept; PR is the artifact)");
-    } else {
-      log(`→ worktree kept for inspection: ${wt}`);
-    }
-  }
 
   if (JSON_MODE) {
     // One object on stdout, everything human on stderr. `run` used to print prose and leave an agent scraping it.

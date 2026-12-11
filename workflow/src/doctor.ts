@@ -32,13 +32,14 @@ function arg(argv: string[], name: string, fallback = ""): string {
 
 const argv = Bun.argv.slice(2);
 if (argv.includes("--help") || argv.includes("-h")) {
-  console.error("usage: bun workflow/src/doctor.ts --repo <path> [--max-age-min N] [--json]");
+  console.error("usage: bun workflow/src/doctor.ts --repo <path> [--max-age-min N] [--strict] [--json]");
   process.exit(2);
 }
 const repoArg = arg(argv, "--repo");
 const maxAgeMin = Number(arg(argv, "--max-age-min", "720"));
 const profile = (arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "").trim() || "default";
 const exec = argv.includes("--exec");
+const strict = argv.includes("--strict");
 const json = argv.includes("--json");
 
 if (!repoArg) {
@@ -58,6 +59,18 @@ if (!existsSync(repo)) {
   add("repo", "fail", `${repo} is not a git repo — no worktrees, no branches, no rollback`);
 } else {
   add("repo", "ok", repo);
+  // The signal that was missing before a rebuild ate a day's work: a dirty tree in an armed repo.
+  const dirty = Bun.spawnSync(["git", "-C", repo, "status", "--porcelain"], { stdout: "pipe", stderr: "pipe" })
+    .stdout.toString()
+    .split("\n")
+    .filter(Boolean);
+  add(
+    "clean",
+    dirty.length ? "warn" : "ok",
+    dirty.length
+      ? `${dirty.length} file(s) dirty — run \`harbor salvage --repo ${repo}\` before anything removes this tree`
+      : "clean tree",
+  );
 }
 
 /* --- recipes: the gate must be defined and named for this repo --- */
@@ -251,6 +264,8 @@ add("bun", "ok", `v${Bun.version}`);
 
 const fails = checks.filter((c) => c.level === "fail");
 const warns = checks.filter((c) => c.level === "warn");
+// `--strict` is for CI and for the "am I about to lose work" question: a warning is then a failure.
+const blocking = strict ? [...fails, ...warns] : fails;
 
 // Two different questions, previously answered as one:
 //   gate      — is there a verifier for this repo, and did it pass recently?
@@ -263,10 +278,10 @@ const gateFail = checks.some(
 const guardrailFail = checks.some((c) => (c.id === "hook:wired" || c.id === "hook:behaviour") && c.level === "fail");
 const gateOk = !gateFail;
 const guardrailOk = !guardrailFail;
-const armed = fails.length === 0;
+const armed = blocking.length === 0;
 
 if (json) {
-  console.log(JSON.stringify({ repo, armed, gateOk, guardrailOk, checks }, null, 2));
+  console.log(JSON.stringify({ repo, armed, strict, gateOk, guardrailOk, checks }, null, 2));
 } else {
   const sym: Record<Level, string> = { ok: "✓", warn: "!", fail: "✗" };
   console.log(`doctor  ${repo}\n`);
@@ -276,7 +291,9 @@ if (json) {
     : gateOk && !guardrailOk
       ? "SUPERVISED ONLY — gate ok, no guardrail for this profile: fine to work in, not fine to leave unattended"
       : "NOT ARMED";
-  console.log(`\n${verdict} — ${fails.length} failure(s), ${warns.length} warning(s)`);
+  console.log(
+    `\n${verdict} — ${fails.length} failure(s), ${warns.length} warning(s)${strict && warns.length ? " (strict: warnings block)" : ""}`,
+  );
 }
 
 process.exit(armed ? 0 : 1);

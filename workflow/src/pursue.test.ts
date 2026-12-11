@@ -128,6 +128,22 @@ describe("pursuing", () => {
     expect(r.runs).toBe(1);
   });
 
+  test("a green run that ended dirty stops the loop instead of building on unsaved work", async () => {
+    const repo = join(dir, "e2");
+    await setGoal(repo, GOAL("false"));
+    const r = await pursue({
+      repo,
+      maxRuns: 3,
+      log: () => {},
+      nextSlices: async () => [join(repo, "tasks/01-x.md")],
+      runSlice: async () => 0,
+      statusOfLastRun: async () => "dirty",
+    });
+    expect(r.reason).toBe("dirty");
+    expect(r.runs).toBe(1);
+    expect(r.message).toContain("salvaged");
+  });
+
   test("a goal with no checks is refused, not guessed at", async () => {
     const repo = join(dir, "f");
     await setGoal(repo, "GOAL: vague\n\nDONE WHEN: it looks right\n");

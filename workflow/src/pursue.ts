@@ -52,10 +52,12 @@ export interface PursueOpts {
   nextSlices?: () => Promise<string[]>;
   /** Injected for tests: clock. */
   now?: () => number;
+  /** Injected for tests: status of the last ledger line (used to stop on a `dirty` run). */
+  statusOfLastRun?: () => Promise<string | undefined>;
   log?: (line: string) => void;
 }
 
-export type StopReason = "met" | "budget" | "run-failed" | "no-queue" | "no-goal" | "no-checks";
+export type StopReason = "met" | "budget" | "run-failed" | "dirty" | "no-queue" | "no-goal" | "no-checks";
 
 export interface PursueResult {
   status: "done" | "stopped";
@@ -119,6 +121,17 @@ export async function eligibleSlices(repo: string): Promise<string[]> {
     .filter((s) => judgeLocal(s) === null)
     .filter((s) => judgeQueue(s, slices).eligible);
   return eligible.map((s) => join(dir, s.file));
+}
+
+async function lastRunStatus(): Promise<string | undefined> {
+  const path = process.env.HARBOR_LEDGER ?? join(ROOT, "runs.jsonl");
+  try {
+    const lines = (await Bun.file(path).text()).trim().split("\n").filter(Boolean);
+    const last = lines[lines.length - 1];
+    return last ? ((JSON.parse(last) as { status?: string }).status ?? undefined) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function pursue(opts: PursueOpts): Promise<PursueResult> {
@@ -225,6 +238,18 @@ export async function pursue(opts: PursueOpts): Promise<PursueResult> {
         runs,
         checks: lastChecks,
         message: `stopped: ${slice} did not pass its gate (exit ${exit}); the goal is not met`,
+      };
+    }
+    // A run can pass the gate and still end `dirty`: the worktree had uncommitted work that was salvaged to wip/*.
+    // Continuing toward the goal from a green-but-unsaved tree is how work gets lost twice.
+    const last = await (opts.statusOfLastRun ?? lastRunStatus)();
+    if (last === "dirty") {
+      return {
+        status: "stopped",
+        reason: "dirty",
+        runs,
+        checks: lastChecks,
+        message: `stopped: ${slice} passed the gate but its worktree was dirty (salvaged to wip/*); inspect before continuing`,
       };
     }
   }

@@ -11,6 +11,42 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.33.0] — 2026-12-11
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.
+
+### Added
+
+- **`harbor salvage` — a dirty tree is never deleted** (issue #11). The code that motivated it: a 1.44x bit-exact
+  prefill speedup, written as uncommitted edits in a scratch worktree, wiped by a rebuild — no branch, no stash, no
+  patch.
+
+  ```bash
+  harbor salvage --repo <tree> [--slug name]
+  # saved 6 file(s) → wip/20261211T204356Z-ced-split (a1b2c3d)
+  # patch: .harbor/salvage/20261211T204356Z-ced-split.patch
+  ```
+
+  The branch is for the next session, the patch is the copy that survives the worktree. Clean tree → exit 0 and nothing
+  created; an existing branch is never reused (same-second collisions get `-2`). The test that matters applies the
+  patch to a fresh clone and checks the content comes back.
+
+- **`run` salvages before it removes.** A worktree with uncommitted work at cleanup is committed to `wip/*`, exported
+  as a patch, recorded as `"salvaged": {branch, patch, files}` in `runs.jsonl`, and the run's status becomes `dirty` —
+  a green gate can no longer hide unsaved work.
+
+- **`pursue` stops on `dirty`.** A gate-passing run that left unsaved work ends the loop instead of building on a tree
+  that has already lost something once.
+
+- **`doctor` gains a `clean` line.** Armed repo, dirty tree → `! N file(s) dirty — run harbor salvage --repo <tree>`;
+  `--strict` turns warnings into a non-zero exit, which is what CI and "am I about to lose work" both want.
+
+### Tests
+
+- 5 salvage tests (clean no-op, branch + patch applies to a fresh clone, same-second collision, non-repo refused,
+  worktree guard refuses and `--discard` overrides), 2 doctor tests (clean line, `--strict`), 1 pursue test (dirty
+  stop). 170 tests total.
+
 ## [0.32.1] — 2026-12-11
 
 **Action for consumers:** `harbor upgrade` (fixes a queue bug; no API change).

@@ -52,6 +52,7 @@ harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
 harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--review|--no-review]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
+harbor salvage --repo <tree>            # dirty tree → wip/* branch + patch (never deleted)
 harbor skills add <url> | sync [--check] | list | remove <name>
 harbor goal set <file|-> | status | show | done "<evidence>" | clear
 harbor version                         # version · HEAD · commits behind origin
@@ -64,6 +65,20 @@ harbor lesson "<what happened; cost; rule>"
 `--json` = full verdict object. `--pr` = ready-to-paste PR block. Every run writes
 `.harbor/evidence/<ISO>-<recipe>-<digest>.json`, where `digest` is `sha256` over the record body — edit the file
 and the digest in its name no longer matches.
+
+### Salvage — a dirty tree is never deleted
+
+```bash
+harbor salvage --repo <tree> [--slug name]
+# saved 6 file(s) → wip/20261211T204356Z-ced-split (a1b2c3d)
+# patch: .harbor/salvage/20261211T204356Z-ced-split.patch
+```
+
+A dirty tree is committed to a throwaway `wip/<ts>-<slug>` branch **and** exported as a patch outside the repo, so a
+`worktree prune`, a rebuild or an `rm -rf` cannot take it. Clean tree → exit 0, nothing created; an existing branch is
+never touched (same-second collisions get `-2`). `run` calls this automatically before removing a worktree that still
+has unsaved work, records `salvaged` in `runs.jsonl` and marks the run `dirty`; `pursue` stops on a `dirty` run rather
+than building on top of it. `doctor` gains a `clean` line (warning on a dirty tree; `--strict` makes warnings block).
 
 ### Dashboard
 
