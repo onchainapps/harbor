@@ -83,6 +83,11 @@ export interface State {
     patches: { file: string; bytes: number }[];
   };
   metrics: { key: string; points: { digest: string; at: string; value: number }[] }[];
+  skills: {
+    local: { category: string; name: string; description: string }[];
+    libraries: { name: string; url: string; ref: string; commit?: string; skills: { name: string; digest?: string }[] }[];
+    installed: { profiles: number; harbor: number; codeAudit: number };
+  };
 }
 
 /* ---------------------------------------------------------------- helpers */
