@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { ago, kind, Metric, ms, Pill, Row, Rows, Spark, Table, type Project, type State, type Verdict } from "./components";
 
-const TABS = ["Overview", "Runs", "Queue", "Goal", "Reviews", "Memory"] as const;
+const TABS = ["Overview", "Runs", "Queue", "Goal", "Reviews", "Salvage", "Memory"] as const;
 type Tab = (typeof TABS)[number];
 
 export function App() {
@@ -170,6 +170,7 @@ export function App() {
             <Match when={tab() === "Queue"}>{queueView()}</Match>
             <Match when={tab() === "Goal"}>{goalView()}</Match>
             <Match when={tab() === "Reviews"}>{reviewsView()}</Match>
+            <Match when={tab() === "Salvage"}>{salvageView()}</Match>
             <Match when={tab() === "Memory"}>{memoryView()}</Match>
           </Switch>
         </Show>
@@ -247,6 +248,44 @@ export function App() {
             values={state()!.reviews.latest.slice().reverse().map((r) => (r.verdict === "merge" ? 1 : 0))}
           />
         </div>
+
+        <Show when={state()!.metrics.length}>
+          <div class="card" style={{ "margin-top": "14px" }}>
+            <h2>
+              Measured <span class="meta">capture · last {history().length} verdicts</span>
+            </h2>
+            <Rows>
+              <For each={state()!.metrics}>
+                {(m) => {
+                  const last = m.points[m.points.length - 1];
+                  const first = m.points[0];
+                  const delta =
+                    last && first && first.value !== 0 ? ((last.value - first.value) / Math.abs(first.value)) * 100 : 0;
+                  return (
+                    <Row
+                      name={m.key}
+                      path={`${m.points.length} point${m.points.length === 1 ? "" : "s"}`}
+                      right={
+                        <>
+                          <span class="mono" style={{ color: "var(--fg)" }}>
+                            {last?.value ?? "—"}
+                          </span>
+                          <span class="mono" style={{ color: delta >= 0 ? "var(--green)" : "var(--red)" }}>
+                            {delta >= 0 ? "+" : ""}
+                            {delta.toFixed(1)}%
+                          </span>
+                          <span style={{ color: "var(--blue)" }}>
+                            <Spark values={m.points.map((x) => x.value)} />
+                          </span>
+                        </>
+                      }
+                    />
+                  );
+                }}
+              </For>
+            </Rows>
+          </div>
+        </Show>
 
         <div class="grid two" style={{ "margin-top": "14px" }}>
           <div class="card">
@@ -501,6 +540,87 @@ export function App() {
           </Rows>
         </div>
       </div>
+    );
+  }
+
+  function salvageView() {
+    const s = () => state()!.salvage;
+    const total = () => s().dirty.length + s().wip.length + s().patches.length;
+    return (
+      <Show
+        when={total() > 0}
+        fallback={
+          <div class="card">
+            <h2>Salvage</h2>
+            <div class="empty">
+              Nothing at risk: no dirty worktree, no <span class="mono">wip/*</span> branch, no exported patch for this
+              project. <span class="mono">harbor salvage --repo &lt;tree&gt;</span> is what puts things here.
+            </div>
+          </div>
+        }
+      >
+        <div class="grid two">
+          <div class="card">
+            <h2>
+              Dirty worktrees <span class="meta">{s().dirty.length}</span>
+            </h2>
+            <Show when={s().dirty.length} fallback={<div class="empty">No dirty tree in this checkout.</div>}>
+              <Table head={["Worktree", "Files"]}>
+                <For each={s().dirty}>
+                  {(d) => (
+                    <tr>
+                      <td class="mono" title={d.path}>
+                        {d.path.split("/").slice(-2).join("/")}
+                      </td>
+                      <td>
+                        <Pill status="warn" mono>
+                          {d.files} dirty
+                        </Pill>
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </Table>
+            </Show>
+          </div>
+          <div class="card">
+            <h2>
+              Rescue branches <span class="meta">{s().wip.length}</span>
+            </h2>
+            <Show when={s().wip.length} fallback={<div class="empty">No wip/* branches.</div>}>
+              <Table head={["Branch", "Committed"]}>
+                <For each={s().wip}>
+                  {(w) => (
+                    <tr>
+                      <td class="mono">{w.branch}</td>
+                      <td class="mono" style={{ color: "var(--dim)" }}>
+                        {w.when ? new Date(w.when).toISOString().slice(0, 16).replace("T", " ") : ""}
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </Table>
+            </Show>
+          </div>
+        </div>
+        <div class="card" style={{ "margin-top": "14px" }}>
+          <h2>
+            Exported patches <span class="meta">{s().patches.length} · .harbor/salvage/</span>
+          </h2>
+          <Show when={s().patches.length} fallback={<div class="empty">No patches exported yet.</div>}>
+            <Table head={["Patch", "Size"]}>
+              <For each={s().patches}>
+                {(p) => (
+                  <tr>
+                    <td class="mono">{p.file}</td>
+                    <td class="mono">{p.bytes} B</td>
+                  </tr>
+                )}
+              </For>
+            </Table>
+          </Show>
+        </div>
+      </Show>
     );
   }
 

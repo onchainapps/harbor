@@ -1,0 +1,69 @@
+/**
+ * init templates: a Cardano repo has to be recognisable, or `harbor init` tells the operator "nothing to run" about a
+ * directory full of validators.
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { detect, detectTemplate } from "./init.ts";
+
+let dir = "";
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), "harbor-init-"));
+});
+afterAll(async () => {
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+async function repo(name: string, files: Record<string, string>): Promise<string> {
+  const path = join(dir, name);
+  await mkdir(path, { recursive: true });
+  for (const [rel, body] of Object.entries(files)) {
+    const abs = join(path, rel);
+    await mkdir(join(abs, ".."), { recursive: true });
+    await writeFile(abs, body);
+  }
+  return path;
+}
+
+describe("template detection", () => {
+  test("aiken: aiken.toml or a stray .ak validator", async () => {
+    expect(detectTemplate(await repo("aiken1", { "aiken.toml": "" }))).toBe("cardano-aiken");
+    expect(detectTemplate(await repo("aiken2", { "validators/x.ak": "" }))).toBe("cardano-aiken");
+  });
+
+  test("plutus: cabal project", async () => {
+    expect(detectTemplate(await repo("plutus", { "cabal.project": "" }))).toBe("cardano-plutus");
+    expect(detectTemplate(await repo("plutus2", { "x.cabal": "" }))).toBe("cardano-plutus");
+  });
+
+  test("cargo with crates/ or node/src is labelled cardano-node, plain cargo otherwise", async () => {
+    expect(detectTemplate(await repo("node", { "Cargo.toml": "", "crates/a.rs": "" }))).toBe("cardano-node");
+    expect(detectTemplate(await repo("rust", { "Cargo.toml": "" }))).toBe("cargo");
+  });
+
+  test("bun and go and unknown", async () => {
+    expect(detectTemplate(await repo("web", { "package.json": "{}" }))).toBe("bun");
+    expect(detectTemplate(await repo("gomod", { "go.mod": "" }))).toBe("go");
+    expect(detectTemplate(await repo("empty", { "README.md": "" }))).toBe("unknown");
+  });
+});
+
+describe("detected steps for Cardano", () => {
+  test("aiken gets check + build, and no bootstrap", () => {
+    const d = detect(join(dir, "aiken1"));
+    expect(d.steps.map((s) => s.id)).toEqual(["check", "build"]);
+    expect(d.steps[0]!.cmd).toBe("aiken check");
+    expect(d.bootstrap).toEqual([]);
+    expect(d.evidence.join(" ")).toContain("cardano-aiken");
+  });
+
+  test("plutus gets cabal build + test with a long timeout", () => {
+    const d = detect(join(dir, "plutus"));
+    expect(d.steps.map((s) => s.id)).toEqual(["build", "test"]);
+    expect(d.steps[0]!.cmd).toBe("cabal build all");
+    expect(d.steps[0]!.timeoutSec).toBeGreaterThanOrEqual(1800);
+  });
+});

@@ -260,6 +260,22 @@ if (exec && hooked.length > 0) {
 
 add("bun", "ok", `v${Bun.version}`);
 
+/* --- hermes: the runtime that run/watch drive --- */
+
+const hermesProbe = Bun.spawnSync(["hermes", "--version"], { stdout: "pipe", stderr: "pipe" });
+if (hermesProbe.exitCode === 0) {
+  const v = hermesProbe.stdout.toString().trim().split("\n")[0] ?? "";
+  add("hermes", "ok", `cli ${v}`);
+} else {
+  add("hermes", "warn", "hermes not on PATH — the gate works, but run/watch cannot drive an agent");
+}
+const skillsDir = join(process.env.HOME ?? "", ".hermes/profiles", profile, "skills");
+add(
+  "hermes:skills",
+  existsSync(skillsDir) ? "ok" : "warn",
+  existsSync(skillsDir) ? `${profile}: skills dir present` : `${profile}: no skills dir — harbor skill install --profile ${profile}`,
+);
+
 /* --- report --- */
 
 const fails = checks.filter((c) => c.level === "fail");

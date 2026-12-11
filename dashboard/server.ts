@@ -53,6 +53,8 @@ export interface Verdict {
   steps: Step[];
   failedOn?: string;
   openQuestions?: string[];
+  /** Captured numbers from `capture` steps, namespaced by step (`bench.toks`). */
+  metrics?: Record<string, number>;
 }
 
 interface Run {
@@ -84,7 +86,7 @@ export interface Project {
   exists: boolean;
   recipes: string[];
   /** Where harbor learned this project exists. */
-  seenIn: ("recipe" | "ledger" | "self")[];
+  seenIn: ("recipe" | "ledger" | "self" | "evidence")[];
 }
 
 interface State {
@@ -113,6 +115,14 @@ interface State {
   };
   reviews: { total: number; merge: number; reject: number; unparseable: number; latest: ReviewRecord[] };
   memory: { openQuestions: string[]; decisions: number; deadEnds: number; gotchas: number };
+  /** Dirty worktrees, wip/* rescue branches and exported patches for this project. */
+  salvage: {
+    dirty: { path: string; files: number }[];
+    wip: { branch: string; when: string }[];
+    patches: { file: string; bytes: number }[];
+  };
+  /** Captured numbers across the evidence history: one series per metric key. */
+  metrics: { key: string; points: { digest: string; at: string; value: number }[] }[];
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -200,7 +210,14 @@ export function discoverProjects(): Project[] {
       }
     }
   }
-  // 3. Harbor is always a project.
+  // 3. A repo with evidence has been gated — that is a project even with no recipe and no ledger line.
+  const evDir = join(REPO, ".harbor/evidence");
+  for (const f of listFiles(evDir, ".json").slice(0, 500)) {
+    const v = readJson<Verdict>(join(evDir, f));
+    if (v?.repo && !isFixture(v.repo)) add(v.repo, basename(resolve(v.repo)), "evidence");
+  }
+
+  // 4. Harbor is always a project.
   add(REPO, "harbor", "self", "harbor");
   const self = byPath.get(REPO);
   if (self) self.name = "harbor";
@@ -379,7 +396,61 @@ function stateFor(project: Project): State {
     goal: goalFor(project.path),
     reviews: reviewsFor(project.path),
     memory: memoryFor(project.path),
+    salvage: salvageFor(project.path),
+    metrics: metricsFor(history),
   };
+}
+
+/** What is at risk in this project right now: dirty worktrees, wip rescue branches, exported patches. */
+function salvageFor(project: string): State["salvage"] {
+  const out: State["salvage"] = { dirty: [], wip: [], patches: [] };
+  if (!existsSync(project)) return out;
+
+  // `git worktree list --porcelain` gives blocks separated by blank lines: `worktree <path>` + metadata.
+  const list = sh(["git", "worktree", "list", "--porcelain"], project);
+  for (const block of list.split("\n\n")) {
+    const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
+    if (!path || !existsSync(path)) continue;
+    const files = sh(["git", "status", "--porcelain"], path).split("\n").filter(Boolean).length;
+    if (files) out.dirty.push({ path, files });
+  }
+
+  const wipLines = sh(
+    ["git", "branch", "--list", "wip/*", "--format=%(refname:short)|%(committerdate:iso8601)"],
+    project,
+  );
+  for (const line of wipLines.split("\n").filter(Boolean)) {
+    // `iso8601` contains spaces, so split on the first pipe, not the last space.
+    const [branch, when] = line.split("|");
+    if (branch) out.wip.push({ branch, when: (when ?? "").trim() });
+  }
+
+  const dir = join(REPO, ".harbor/salvage");
+  for (const f of listFiles(dir, ".patch")) {
+    const p = join(dir, f);
+    try {
+      out.patches.push({ file: f, bytes: Bun.file(p).size });
+    } catch {
+      /* a patch that vanished mid-read is not worth a page error */
+    }
+  }
+  return out;
+}
+
+/** Metric keys across the evidence history, oldest first — a speed bar is a series, not a claim. */
+function metricsFor(history: Verdict[]): State["metrics"] {
+  const keys = new Set<string>();
+  for (const v of history) for (const k of Object.keys(v.metrics ?? {})) keys.add(k);
+  const out: State["metrics"] = [];
+  for (const key of [...keys].sort()) {
+    const points = history
+      .slice()
+      .reverse()
+      .filter((v) => typeof v.metrics?.[key] === "number")
+      .map((v) => ({ digest: v.digest, at: v.startedAt, value: v.metrics![key]! }));
+    if (points.length) out.push({ key, points });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ http */
