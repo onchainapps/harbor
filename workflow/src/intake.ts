@@ -53,6 +53,19 @@ export interface Verdict {
   reason: string;
 }
 
+/** Rewrite `**Status:**` in a slice, optionally appending a one-line note. Used when a run ends in a way that must not
+ * look like queued work: a review-rejected slice that still says `ready` will be claimed again by the next `pursue`,
+ * with nobody having decided that it should be retried.
+ */
+export function setSliceStatus(text: string, status: string, note?: string): string {
+  const line = `**Status:** ${status}`;
+  const out = /^\*\*Status:\*\*.*$/m.test(text)
+    ? text.replace(/^\*\*Status:\*\*.*$/m, line)
+    : `${text.replace(/\s*$/, "")}\n\n${line}\n`;
+  if (!note) return out;
+  return `${out.replace(/\s*$/, "")}\n\n> ${note}\n`;
+}
+
 const ELIGIBLE_STATUS = new Set(["ready", "triage"]);
 
 function field(text: string, name: string): string {
