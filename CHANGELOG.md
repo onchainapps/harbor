@@ -11,6 +11,37 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.34.0] — 2026-12-11
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`. Recipes may now use
+`capture`, `probe`, `golden` and `tol`.
+
+### Added — issue #4, the rest of it
+
+- **`capture` — the gate records measurements.** A step may declare a regex; named groups become numbers in the
+  evidence, namespaced by step (`bench.toks: 61.2`, `baseline.toks: 63.1`). Two evidence files are now diffable on the
+  number that matters. The *threshold* deliberately stays in the script — `a >= 1.2 * b` in a recipe is an expression
+  language in a config file, which is how you get a gate nobody can audit.
+
+- **`probe` / `golden` / `tol` — golden-file steps.** The file a step produced is compared with a reference: exact bytes
+  without `tol`, relative numeric tolerance with it (count must match too). A missing golden fails and names
+  `HARBOR_UPDATE_GOLDEN=1`; accepting one is an explicit act followed by a reviewable diff. Verified end to end: the
+  first run fails `golden missing`, `HARBOR_UPDATE_GOLDEN=1` writes it, the next run reports
+  `3 values, worst rel diff 0.00e+0 (tol 0.01)`.
+
+- **Golden-input tests documented as the rule** for parser/codec/graph slices: one fixed input, expected output in the
+  repo, run as the first gate step — the cheapest probe, no boot cycle required.
+
+### Changed
+
+- `verify.ts` grew into probing; the two pure functions live in `probe.ts` with their own tests, so a test can import
+  them without executing the CLI.
+
+### Tests
+
+- 11 new: capture (named groups, bare group naming, repeats, no match, invalid regex) and golden (exact bytes,
+  tolerance pass/fail, count mismatch, missing golden, missing probe, `HARBOR_UPDATE_GOLDEN`). 181 total.
+
 ## [0.33.0] — 2026-12-11
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.

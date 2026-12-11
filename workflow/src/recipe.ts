@@ -26,6 +26,17 @@ export interface Step {
   cmd: string;
   timeoutSec?: number;
   required?: boolean;
+  /**
+   * Pull numbers out of the step's output into the evidence, e.g. `"spec5_toks_per_s=(?<toks>[0-9.]+)"`.
+   * Harbor records the measurement; the policy (is 1.2x enough?) stays in the script that exits non-zero.
+   */
+  capture?: string;
+  /** File the step produced, compared against `golden` after the step runs. */
+  probe?: string;
+  /** Reference file for the probe, relative to the repo. */
+  golden?: string;
+  /** Float tolerance for a numeric probe (`1e-2`). Without it, the comparison is exact bytes. */
+  tol?: number | string;
 }
 
 export interface Recipe {

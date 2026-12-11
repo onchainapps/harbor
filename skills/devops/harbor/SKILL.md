@@ -113,6 +113,12 @@ question, research, test authoring, and a self-review of its own diff. A sub-age
 `file:line` evidence; the main context stays on the slice. Rules: one narrow question per call, evidence not prose,
 no commits or pushes from a sub-agent, and two failures means do it yourself.
 
+## Measured steps
+
+A step can go beyond exit codes: `capture` pulls numbers into the evidence (`bench.toks`), and `probe`/`golden`/`tol`
+compares a produced file against a reference (exact bytes, or relative numeric tolerance; `HARBOR_UPDATE_GOLDEN=1`
+accepts a new golden). The threshold stays in the script whose diff a human reviews — never an expression in a recipe.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment
