@@ -68,11 +68,29 @@ function logLine(line: string): void {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * One goal unit of work, shared by `watch --goal` and anything else that wants a single budget step.
+ *
+ * `pursue` owns the decision (checks → slice → run); this only adapts it to the loop's per-cycle shape. Extracted so
+ * the wiring is testable without an armed repo — `watch` refuses to start unless a recipe targets the repo.
+ */
+export async function goalStep(opts: {
+  repo: string;
+  profile?: string;
+  recipe?: string;
+  dryRun?: boolean;
+  maxRuns?: number;
+  log?: (line: string) => void;
+}): Promise<{ status: "done" | "stopped"; reason: string; message: string; runs: number }> {
+  const { pursue } = await import("./pursue.ts");
+  return pursue({ ...opts, maxRuns: opts.maxRuns ?? 1 });
+}
+
 async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--goal] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]",
     );
     return 2;
   }
@@ -100,6 +118,9 @@ async function main(): Promise<number> {
   const dry = argv.includes("--dry-run");
   const noMerge = argv.includes("--no-merge");
   const once = argv.includes("--once");
+  // Two policies, one scheduler: the default picks a slice and runs it; `--goal` advances the repo's standing goal by
+  // one budget unit per cycle (the same engine `harbor pursue` uses), and stops when the goal is met.
+  const goalMode = argv.includes("--goal");
   const maxCycles = Number(arg(argv, "--cycles") ?? (once ? "1" : "0"));
   const intervalSec = Number(arg(argv, "--interval") ?? "900");
   const maxFailures = Number(arg(argv, "--max-failures") ?? "3");
@@ -211,7 +232,35 @@ async function main(): Promise<number> {
       }
     }
 
-    // 2. Pick work. `intake --json` refuses ineligibles and names the reason for the rest.
+    // 2. Pick work. In `--goal` mode the unit of work is one budget step toward the goal, not the next queue file.
+    if (goalMode) {
+      const res = await goalStep({
+        repo,
+        profile,
+        recipe: recipe || undefined,
+        dryRun: dry,
+        maxRuns: 1,
+        log: (l) => logLine(`cycle ${cycles} · ${l}`),
+      });
+      logLine(`cycle ${cycles} · goal ${res.status} (${res.reason}) · ${res.message}`);
+      if (res.status === "done") break;
+      if (res.reason === "no-goal" || res.reason === "no-checks") {
+        logLine("watch stop · the goal is not pursuable — fix GOAL.md before looping");
+        return 1;
+      }
+      if (res.reason === "run-failed" || res.reason === "dirty") {
+        failures++;
+        logLine(`cycle ${cycles} · goal step failed · consecutive failures ${failures}/${maxFailures}`);
+        if (failures >= maxFailures) return 1;
+      } else {
+        failures = 0;
+      }
+      if (maxCycles && cycles >= maxCycles) break;
+      if (once) break;
+      await sleep(intervalSec * 1000);
+      continue;
+    }
+
     const q = await shJson(["bun", join(HERE, "intake.ts"), "--repo", repo, "--json"]);
     const qq = q.json as { chosen?: { file: string; title: string } | null } | null;
     const chosen = qq?.chosen ?? null;
