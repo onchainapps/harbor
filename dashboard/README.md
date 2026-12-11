@@ -32,6 +32,8 @@ Everything comes from files harbor already writes — no database, no new state:
 | Goal | `GOAL.md` + `.harbor/goal.state.json` (checks, status, kanban card) |
 | Reviews | `.harbor/reviews/*.json` |
 | Open questions | `MEMORY.md` `## Open questions` |
+| **Measured** | `capture` numbers from `.harbor/evidence/*.json`, one series per key (`bench.toks`) |
+| **Salvage** | dirty worktrees (`git worktree list`), `wip/*` branches, `.harbor/salvage/*.patch` |
 
 ## API
 

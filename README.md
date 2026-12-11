@@ -45,7 +45,7 @@ harbor status [--repo <path>] [--profile <name>] [--json]  # armed + queue + las
 harbor recipe list | show <name>       # recipes, resolved through extends
 harbor merge --repo <path> [--max N]   # drain night/* through the gate; stops at first failure
 harbor watch --repo <path> [--once]    # the loop: pick → run → merge → wait
-harbor init --repo <path> [--name slug] # write a recipe for a repo you have never seen
+harbor init --repo <path> [--name slug] # write a recipe for a repo you have never seen (bun · go · cargo · cardano-node · **aiken** · **cabal/Plutus**)
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
 harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
@@ -104,6 +104,20 @@ The rule that follows from both: **a slice that touches a parser, a codec, or a 
 test** — one synthetic input and its expected output, checked into the repo, run as the first gate step. It is the
 cheapest version of a probe: no boot, no GPU, no seven-minute cycle, and it fails at the line that broke instead of at
 the measurement downstream. Where the input is large or binary, `probe` + `golden` is the same idea with a file.
+
+### Cardano projects are first-class
+
+`harbor init` detects the project shape before it looks for a `package.json`, because a directory full of validators is
+invisible to a generic detector:
+
+| detected | steps written |
+|---|---|
+| `aiken.toml` or `*.ak` | `aiken check`, `aiken build` |
+| `cabal.project` / `*.cabal` (Plutus) | `cabal build all`, `cabal test all` (1800 s timeouts) |
+| `Cargo.toml` + `crates/`, `node/src` | labelled `cardano-node`; `cargo check` / `cargo test` |
+
+`doctor` also checks the Hermes side now: the CLI answers (`✓ hermes cli …`) and this profile has a skills directory.
+Those are warnings, not failures — the gate works without an agent; `run`/`watch` do not.
 
 ### Dashboard
 

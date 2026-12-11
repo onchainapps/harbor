@@ -77,6 +77,12 @@ export interface State {
   };
   reviews: { total: number; merge: number; reject: number; unparseable: number; latest: ReviewRecord[] };
   memory: { openQuestions: string[]; decisions: number; deadEnds: number; gotchas: number };
+  salvage: {
+    dirty: { path: string; files: number }[];
+    wip: { branch: string; when: string }[];
+    patches: { file: string; bytes: number }[];
+  };
+  metrics: { key: string; points: { digest: string; at: string; value: number }[] }[];
 }
 
 /* ---------------------------------------------------------------- helpers */

@@ -36,11 +36,57 @@ function has(repo: string, ...paths: string[]): boolean {
   return paths.some((p) => existsSync(join(repo, p)));
 }
 
+export type Template = "cardano-aiken" | "cardano-plutus" | "cardano-node" | "bun" | "cargo" | "go" | "unknown";
+
+function globHas(repo: string, glob: string): boolean {
+  try {
+    for (const _ of new Bun.Glob(glob).scanSync({ cwd: repo, dot: false })) return true;
+  } catch {
+    /* an unreadable glob is just "not detected" */
+  }
+  return false;
+}
+
+/**
+ * Which kind of project this is. Cardano first: an Aiken validator directory and a Haskell/Plutus repo look like
+ * "nothing to run" to a generic detector, and those are the two this operator actually points at.
+ */
+export function detectTemplate(repo: string): Template {
+  if (has(repo, "aiken.toml") || globHas(repo, "**/*.ak")) return "cardano-aiken";
+  if (has(repo, "cabal.project") || globHas(repo, "*.cabal") || has(repo, "plutus-project.cabal")) return "cardano-plutus";
+  if (has(repo, "Cargo.toml")) {
+    // The node, the ledger, and most of the Cardano Rust tooling are cargo; the label is still useful in the recipe.
+    return has(repo, "cardano-node.cabal", "crates", "node/src", "ouroboros-consensus") ? "cardano-node" : "cargo";
+  }
+  if (has(repo, "go.mod")) return "go";
+  if (has(repo, "package.json")) return "bun";
+  return "unknown";
+}
+
 /** Detect the smallest set of commands that proves "this still builds and its tests still pass". */
 export function detect(repo: string): Detected {
   const evidence: string[] = [];
   const steps: Detected["steps"] = [];
   let bootstrap: string[] = [];
+
+  const template = detectTemplate(repo);
+  evidence.push(`template: ${template}`);
+
+  if (template === "cardano-aiken") {
+    // `aiken check` runs the type checker *and* the tests written in validators/tests; `build` compiles the blueprint.
+    steps.push({ id: "check", cmd: "aiken check", timeoutSec: 600 });
+    steps.push({ id: "build", cmd: "aiken build", timeoutSec: 600 });
+    evidence.push("aiken.toml or *.ak present");
+    return { steps, bootstrap, base: baseOf(repo), evidence };
+  }
+
+  if (template === "cardano-plutus") {
+    // A Plutus repo is a Haskell project: build first (slow, but it is the type check), then the test suite.
+    steps.push({ id: "build", cmd: "cabal build all", timeoutSec: 1800 });
+    steps.push({ id: "test", cmd: "cabal test all", timeoutSec: 1800 });
+    evidence.push("cabal.project / *.cabal present");
+    return { steps, bootstrap, base: baseOf(repo), evidence };
+  }
 
   const pkgPath = join(repo, "package.json");
   if (existsSync(pkgPath)) {
@@ -76,9 +122,13 @@ export function detect(repo: string): Detected {
   }
 
   // Base ref: prefer whatever this repo actually calls its trunk.
-  const base = has(repo, ".git/refs/heads/main") ? "main" : has(repo, ".git/refs/heads/master") ? "master" : "main";
+  const base = baseOf(repo);
 
   return { steps, bootstrap, base, evidence };
+}
+
+function baseOf(repo: string): string {
+  return has(repo, ".git/refs/heads/main") ? "main" : has(repo, ".git/refs/heads/master") ? "master" : "main";
 }
 
 if (import.meta.main) {

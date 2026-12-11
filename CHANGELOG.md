@@ -11,6 +11,38 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.35.0] — 2026-12-11
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`; `bun run dashboard:build`
+for the new panels.
+
+### Added
+
+- **`harbor init` detects Cardano projects.** Aiken (`aiken.toml` / `*.ak` → `aiken check` + `aiken build`), Plutus
+  (`cabal.project` / `*.cabal` → `cabal build all` + `cabal test all`, 1800 s), and cargo repos that look like the node
+  (`crates/`, `node/src`) are labelled `cardano-node`. Previously all of these came back as "nothing to run".
+
+- **`doctor` checks the Hermes side.** `✓ hermes cli …` and `✓ hermes:skills <profile>` — warnings, not failures: the
+  gate works without an agent, `run`/`watch` do not.
+
+- **Dashboard: measured trends.** Every `capture` key becomes a series across the evidence history, with latest value,
+  delta and sparkline — the speed bar is now a number you can look at instead of a claim in a PR.
+
+- **Dashboard: salvage panel.** Dirty worktrees (per `git worktree list`), `wip/*` rescue branches with timestamps, and
+  exported patches — the three places work can be hiding.
+
+- **Dashboard: evidence is a project source.** A repo with verdicts now appears in the project list even without a
+  recipe or ledger line, so a gated-but-unregistered repo is still visible.
+
+### Fixed
+
+- `wip/*` branch parsing split on the last space, but `git`'s iso8601 date contains spaces — the branch name swallowed
+  the timestamp. It splits on a pipe now.
+
+### Tests
+
+- 6 new: template detection (aiken, plutus, cardano-node vs cargo, bun/go/unknown) and the steps each writes. 187 total.
+
 ## [0.34.0] — 2026-12-11
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`. Recipes may now use
