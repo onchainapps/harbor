@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
+import { judge, judgeLocal, parseSlice, resolveTasksDir, setSliceStatus, type Slice } from "./intake.ts";
 import { filterByRepo, summarise, type RunRecord } from "./ledger.ts";
 import { runKey } from "./paths.ts";
 
@@ -204,5 +204,37 @@ describe("ledger", () => {
     expect(a).toBe(runKey("/p/./a", "01-readme")); // stable
     expect(a).toMatch(/^[a-z0-9.-]+$/); // filesystem-safe
     expect(a).toContain("01-readme");
+  });
+});
+
+describe("a slice a run must not leave looking queued", () => {
+  const slice = "# 07 — x\n\n**Status:** ready\n**Size:** S\n\n## Acceptance\n\n- it works\n\n## Files\n\n- `src/x.ts`\n";
+
+  test("status is rewritten in place, note appended, other fields untouched", () => {
+    const out = setSliceStatus(slice, "blocked", "review-reject 2026-12-10T00:00:00Z — scope creep");
+    expect(out).toContain("**Status:** blocked");
+    expect(out).not.toContain("**Status:** ready");
+    expect(out).toContain("**Size:** S");
+    expect(out).toContain("> review-reject");
+    expect(out).toContain("## Acceptance");
+  });
+
+  test("a blocked slice is no longer eligible for intake or pursue", () => {
+    const out = setSliceStatus(slice, "blocked");
+    const parsed = parseSlice("07-x.md", out);
+    expect(judgeLocal(parsed)?.eligible).toBe(false);
+    expect(judgeLocal(parsed)?.reason).toContain("blocked");
+  });
+
+  test("a slice with no Status line gets one rather than silently staying eligible", () => {
+    const out = setSliceStatus("# 08 — y\n", "blocked");
+    expect(out).toContain("**Status:** blocked");
+  });
+
+  test("idempotent: blocking twice does not stack notes", () => {
+    const once = setSliceStatus(slice, "blocked", "review-reject — scope creep");
+    const twice = setSliceStatus(once, "blocked");
+    expect(twice.match(/review-reject/g)?.length ?? 0).toBe(1);
+    expect(twice.match(/\*\*Status:\*\*/g)?.length ?? 0).toBe(1);
   });
 });

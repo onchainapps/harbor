@@ -11,6 +11,28 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.32.1] — 2026-12-11
+
+**Action for consumers:** `harbor upgrade` (fixes a queue bug; no API change).
+
+### Fixed
+
+- **A review-rejected slice stayed `**Status:** ready`** (issue #18). `harbor run` reported `review-reject` and stopped,
+  but the slice file was untouched — so the board showed rejected work as queued and `harbor pursue` would claim it
+  again with nobody having decided that a rejected change should be retried.
+
+  On a non-merge review verdict the slice is now rewritten to `**Status:** blocked` with a dated note naming the
+  reason, e.g.:
+
+  ```
+  **Status:** blocked
+
+  > review-reject 2026-12-11T20:43:56.440Z — no test for the new constant; not retried until a human resets the status
+  ```
+
+  `harbor intake` then reports `✗ status is 'blocked'` and `pursue` will not pick it up. Retrying is a deliberate
+  status edit, which is the point.
+
 ## [0.32.0] — 2026-12-07
 
 **Action for consumers:** `harbor upgrade`, then `bun run dashboard:build` if you use the dashboard.

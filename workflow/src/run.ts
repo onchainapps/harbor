@@ -20,7 +20,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { append, type RunRecord } from "./ledger.ts";
-import { judgeLocal, parseSlice, section } from "./intake.ts";
+import { judgeLocal, parseSlice, section, setSliceStatus } from "./intake.ts";
 import { loadRecipe, pickGate } from "./recipe.ts";
 import { fetchResearch, summariseSources } from "./research.ts";
 import { runKey } from "./paths.ts";
@@ -794,6 +794,21 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       if (rv.verdict !== "merge") {
         verdict = "fail";
         status = `review-${rv.verdict}`;
+        // A rejected slice must not still read `ready`: the board would show it as queued and `pursue` would claim it
+        // again without a human deciding that a rejected change should be retried.
+        try {
+          const sliceFile = resolve(o.slice);
+          const before = await Bun.file(sliceFile).text();
+          const after = setSliceStatus(
+            before,
+            "blocked",
+            `review-${rv.verdict} ${new Date().toISOString()} — ${rv.reasons[0] ?? "no reason given"}; not retried until a human resets the status`,
+          );
+          if (after !== before) await Bun.write(sliceFile, after);
+          log(`→ slice: ${slug} marked blocked (review-${rv.verdict})`);
+        } catch (err) {
+          logWarn(`! could not update the slice status: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
     }
   }
