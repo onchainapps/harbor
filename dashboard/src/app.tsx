@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { ago, kind, Metric, ms, Pill, Row, Rows, Spark, Table, type Project, type State, type Verdict } from "./components";
 
-const TABS = ["Overview", "Runs", "Queue", "Goal", "Reviews", "Salvage", "Memory"] as const;
+const TABS = ["Overview", "Runs", "Queue", "Goal", "Reviews", "Salvage", "Skills", "Memory"] as const;
 type Tab = (typeof TABS)[number];
 
 export function App() {
@@ -171,6 +171,7 @@ export function App() {
             <Match when={tab() === "Goal"}>{goalView()}</Match>
             <Match when={tab() === "Reviews"}>{reviewsView()}</Match>
             <Match when={tab() === "Salvage"}>{salvageView()}</Match>
+            <Match when={tab() === "Skills"}>{skillsView()}</Match>
             <Match when={tab() === "Memory"}>{memoryView()}</Match>
           </Switch>
         </Show>
@@ -621,6 +622,86 @@ export function App() {
           </Show>
         </div>
       </Show>
+    );
+  }
+
+
+  function skillsView() {
+    const s = () => state()!.skills;
+    return (
+      <>
+        <div class="grid two">
+          <div class="card">
+            <h2>
+              Shipped by harbor <span class="meta">{s().local.length} skill(s)</span>
+            </h2>
+            <Rows>
+              <For each={s().local}>
+                {(k) => (
+                  <Row
+                    name={k.name}
+                    path={k.description}
+                    right={<Pill status="info" mono>{k.category}</Pill>}
+                  />
+                )}
+              </For>
+            </Rows>
+            <Show when={s().local.length === 0}>
+              <div class="empty">No skills under `skills/`.</div>
+            </Show>
+          </div>
+
+          <div class="card">
+            <h2>
+              Installed <span class="meta">{s().installed.profiles} profile(s) with a skills dir</span>
+            </h2>
+            <Rows>
+              <Row name="harbor · devops" right={<span class="mono">{s().installed.harbor}/{s().installed.profiles}</span>} />
+              <Row name="code-audit · security" right={<span class="mono">{s().installed.codeAudit}/{s().installed.profiles}</span>} />
+            </Rows>
+            <div class="metric-sub" style={{ "margin-top": "10px" }}>
+              `harbor skill install --profile &lt;name&gt; --all` copies every shipped skill.
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style={{ "margin-top": "14px" }}>
+          <h2>
+            Vendored libraries <span class="meta">{state()!.project.name} · .harbor/skills.json</span>
+          </h2>
+          <Show
+            when={s().libraries.length}
+            fallback={
+              <div class="empty">
+                No library declared for this project. `harbor skills add &lt;git-url&gt;` vendors a skills repo
+                (e.g. a private team library), pins the commit in <span class="mono">.harbor/skills.lock.json</span>, and
+                <span class="mono"> sync --check</span> fails the gate when a vendored copy is edited.
+              </div>
+            }
+          >
+            <Table head={["Library", "Ref", "Pinned", "Skills", ""]}>
+              <For each={s().libraries}>
+                {(l) => (
+                  <tr>
+                    <td>
+                      <div>{l.name}</div>
+                      <div class="sub mono">{l.url}</div>
+                    </td>
+                    <td class="mono">{l.ref}</td>
+                    <td class="mono">{l.commit ? l.commit.slice(0, 8) : "not synced"}</td>
+                    <td class="mono">{l.skills.length ? l.skills.map((x) => x.name).join(", ") : "—"}</td>
+                    <td>
+                      <Pill status={l.commit ? "ok" : "warn"} mono>
+                        {l.commit ? "pinned" : "sync"}
+                      </Pill>
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </Table>
+          </Show>
+        </div>
+      </>
     );
   }
 

@@ -11,6 +11,23 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.37.0] — 2026-12-11
+
+**Action for consumers:** `bun run dashboard:build` (dashboard only; CLI unchanged).
+
+### Added
+
+- **Dashboard: a Skills panel.** Harbor has had a skills library since 0.25.0 (`skills/` in the repo, `harbor skills
+  add|sync|list`, `harbor skill install --all`); the dashboard now shows it per project:
+
+  | card | reads |
+  |---|---|
+  | Shipped by harbor | `skills/<category>/<name>/SKILL.md` — name, category, description |
+  | Installed | `~/.hermes/profiles/*/skills` — `harbor` 16/16, `code-audit` 16/16 |
+  | Vendored libraries | `<project>/.harbor/skills.json` + `skills.lock.json` — url, ref, pinned commit, skill names |
+
+  A project with no declared library says so and prints the command that fixes it, instead of an empty box.
+
 ## [0.36.0] — 2026-12-11
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`.

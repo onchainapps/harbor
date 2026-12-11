@@ -123,6 +123,12 @@ interface State {
   };
   /** Captured numbers across the evidence history: one series per metric key. */
   metrics: { key: string; points: { digest: string; at: string; value: number }[] }[];
+  /** What harbor ships, what a project vendors, and how far the install reached. */
+  skills: {
+    local: { category: string; name: string; description: string }[];
+    libraries: { name: string; url: string; ref: string; commit?: string; skills: { name: string; digest?: string }[] }[];
+    installed: { profiles: number; harbor: number; codeAudit: number };
+  };
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -398,7 +404,58 @@ function stateFor(project: Project): State {
     memory: memoryFor(project.path),
     salvage: salvageFor(project.path),
     metrics: metricsFor(history),
+    skills: skillsFor(project.path),
   };
+}
+
+/** The skill section: what harbor ships (repo `skills/`), what this project vendors, and where it is installed. */
+function skillsFor(project: string): State["skills"] {
+  const out: State["skills"] = { local: [], libraries: [], installed: { profiles: 0, harbor: 0, codeAudit: 0 } };
+
+  // Shipped skills: skills/<category>/<name>/SKILL.md — the same layout `harbor skill install --all` copies.
+  const root = join(REPO, "skills");
+  if (existsSync(root)) {
+    for (const category of readdirSync(root)) {
+      const catDir = join(root, category);
+      if (!existsSync(catDir)) continue;
+      for (const name of readdirSync(catDir)) {
+        const file = join(catDir, name, "SKILL.md");
+        if (!existsSync(file)) continue;
+        const text = readFileSync(file, "utf8");
+        const desc = /^description:\s*'?([^\n]+?)'?\s*$/m.exec(text)?.[1] ?? "";
+        out.local.push({ category, name, description: desc.replace(/'$/, "").slice(0, 240) });
+      }
+    }
+  }
+
+  // Vendored libraries: what the project declared, and what the lockfile pinned.
+  const reg = readJson<{ libraries?: { name: string; url: string; ref?: string }[] }>(join(project, ".harbor/skills.json"));
+  const lock = readJson<{ libraries?: { name: string; commit: string; skills: { name: string; digest: string }[] }[] }>(
+    join(project, ".harbor/skills.lock.json"),
+  );
+  for (const lib of reg?.libraries ?? []) {
+    const pinned = lock?.libraries?.find((l) => l.name === lib.name);
+    out.libraries.push({
+      name: lib.name,
+      url: lib.url,
+      ref: lib.ref ?? "main",
+      ...(pinned ? { commit: pinned.commit, skills: pinned.skills.map((s) => ({ name: s.name, digest: s.digest })) } : { skills: [] }),
+    });
+  }
+
+  // Installed: how many Hermes profiles carry each shipped skill. A skill nobody installed is documentation.
+  const profilesDir = join(process.env.HOME ?? "", ".hermes/profiles");
+  try {
+    const profiles = readdirSync(profilesDir).filter((p) => existsSync(join(profilesDir, p, "skills")));
+    out.installed.profiles = profiles.length;
+    for (const p of profiles) {
+      if (existsSync(join(profilesDir, p, "skills/devops/harbor"))) out.installed.harbor++;
+      if (existsSync(join(profilesDir, p, "skills/security/code-audit"))) out.installed.codeAudit++;
+    }
+  } catch {
+    /* no profiles dir: the gate works anyway */
+  }
+  return out;
 }
 
 /** What is at risk in this project right now: dirty worktrees, wip rescue branches, exported patches. */
