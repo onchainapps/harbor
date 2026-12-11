@@ -80,6 +80,31 @@ never touched (same-second collisions get `-2`). `run` calls this automatically 
 has unsaved work, records `salvaged` in `runs.jsonl` and marks the run `dirty`; `pursue` stops on a `dirty` run rather
 than building on top of it. `doctor` gains a `clean` line (warning on a dirty tree; `--strict` makes warnings block).
 
+### Measured steps — capture and probes
+
+Two things a step can say beyond "exit 0":
+
+```json
+{ "id": "bench", "cmd": "scripts/bench.sh", "capture": "spec5_toks_per_s=(?<toks>[0-9.]+)" }
+{ "id": "tap",   "cmd": "scripts/tap_dump.sh",
+  "probe": "out/tap.bin", "golden": "gate/goldens/tap-37-39.bin", "tol": "1e-2" }
+```
+
+`capture` puts the number in the evidence, namespaced (`bench.toks`), so two runs are diffable and a speed bar is a
+number you can look up rather than a claim in a PR. The **threshold stays in the script** whose diff a human reviews —
+not an expression language in a recipe.
+
+`probe`/`golden` compare a produced file against a reference: exact bytes by default, relative numeric tolerance with
+`tol`. A missing golden is a failure; accepting one is `HARBOR_UPDATE_GOLDEN=1`, an explicit act followed by a reviewable
+diff.
+
+### Golden-input tests
+
+The rule that follows from both: **a slice that touches a parser, a codec, or a graph/op path ships a fixed-input
+test** — one synthetic input and its expected output, checked into the repo, run as the first gate step. It is the
+cheapest version of a probe: no boot, no GPU, no seven-minute cycle, and it fails at the line that broke instead of at
+the measurement downstream. Where the input is large or binary, `probe` + `golden` is the same idea with a file.
+
 ### Dashboard
 
 ```bash
@@ -139,6 +164,8 @@ the frontier belongs on the one screen a session always reads.
 | `testPaths` | where a test author may write (default `tests/`). `protect` must cover these |
 | `steps[].required` | default `true`; `false` = advisory |
 | `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
+| `steps[].capture` | regex over the step's output; named groups become numbers in the evidence (`bench.toks: 61.2`). Harbor records the measurement, not a threshold |
+| `steps[].probe` / `golden` / `tol` | compare the file the step produced against a golden: exact bytes without `tol`, numeric relative tolerance with it. `HARBOR_UPDATE_GOLDEN=1` accepts a new golden |
 
 **Step status vocabulary:** `passed` · `failed` · `timeout` · `tool-error` · `blocked`.
 `tool-error` (exit 127, command not found) is a missing dependency, **not** a failing test. `blocked` means the

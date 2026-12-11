@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
 import { acquireLeases, leasesFor, releaseLeases } from "./leases.ts";
 import { MEMORY_FILE, openQuestions, readMemory } from "./memory.ts";
+import { captureMetrics, compareGolden } from "./probe.ts";
 
 interface StepResult {
   id: string;
@@ -29,6 +30,10 @@ interface StepResult {
   ms: number;
   status: StepStatus;
   tail: string[]; // last lines of output
+  /** Numbers pulled out of the output by `capture`, e.g. `{ toks: 61.2 }`. */
+  metrics?: Record<string, number>;
+  /** Golden-file probe result when the step declared `golden`. */
+  probe?: { golden: string; ok: boolean; detail: string };
 }
 
 // A fixed vocabulary, borrowed from Selûne's evidence records: a missing tool is not a failing test, and telling
@@ -47,6 +52,8 @@ interface Verdict {
   ms: number;
   steps: StepResult[];
   failedOn?: string;
+  /** Every captured number, namespaced by step id (`spec5.toks`). The evidence trail for a speed bar. */
+  metrics?: Record<string, number>;
   /** The newest unresolved entries from the repo's MEMORY.md, printed next to the verdict. Never affects pass/fail. */
   openQuestions?: string[];
 }
@@ -154,10 +161,23 @@ async function runStep(repo: string, step: Step, sandbox: "none" | "bwrap" = "no
   const missingTool =
     exit === 127 || /command not found|No such file or directory: .*\bbin\//.test(stderr);
 
+  // Measurements and probes only make sense for a step that ran. A failing step's output is evidence, not a metric.
+  let metrics: Record<string, number> | undefined;
+  if (step.capture && exit === 0) {
+    try {
+      metrics = captureMetrics(step.capture, `${stdout}\n${stderr}`);
+    } catch (err) {
+      console.error(`   ! ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  const probe = step.golden && exit === 0 ? await compareGolden(repo, step) : undefined;
+
   const status: StepStatus = timedOut
     ? "timeout"
     : exit === 0
-      ? "passed"
+      ? probe && !probe.ok
+        ? "failed"
+        : "passed"
       : missingTool
         ? "tool-error"
         : "failed";
@@ -169,7 +189,9 @@ async function runStep(repo: string, step: Step, sandbox: "none" | "bwrap" = "no
     ms: Math.round(performance.now() - started),
 
     status,
-    tail: lines.slice(-TAIL_LINES),
+    tail: [...lines.slice(-TAIL_LINES), ...(probe && !probe.ok ? [`probe failed: ${probe.detail}`] : [])],
+    ...(metrics && Object.keys(metrics).length ? { metrics } : {}),
+    ...(probe ? { probe } : {}),
   };
 }
 
@@ -325,11 +347,15 @@ for (const step of failedOn ? [] : recipe.steps) {
   if (!args.json) console.error(`→ ${step.id}: ${step.cmd}`);
   const r = await runStep(repo, step, recipe.sandbox ?? "none");
   results.push(r);
+  if (!args.json && r.metrics) {
+    for (const [k, v] of Object.entries(r.metrics)) console.error(`   · ${k} = ${v}`);
+  }
+  if (!args.json && r.probe) console.error(`   · probe ${r.probe.ok ? "ok" : "FAILED"}: ${r.probe.detail}`);
 
   const required = step.required !== false;
-  if (r.exit !== 0 && required) {
+  if ((r.exit !== 0 || r.probe?.ok === false) && required) {
     failedOn = step.id;
-    if (!args.json) console.error(`✗ ${step.id} exited ${r.exit} in ${r.ms}ms\n`);
+    if (!args.json) console.error(`✗ ${step.id} ${r.exit !== 0 ? `exited ${r.exit}` : "failed its probe"} in ${r.ms}ms\n`);
     break;
   }
   if (!args.json) console.error(`✓ ${step.id} ${r.ms}ms\n`);
@@ -357,6 +383,13 @@ const body = {
   ms: Math.round(performance.now() - t0),
   steps: results,
   ...(failedOn ? { failedOn } : {}),
+  ...(() => {
+    // Namespaced metrics, so two steps can both report `toks` without colliding, and so a diff of two evidence files
+    // shows exactly which measurement moved.
+    const all: Record<string, number> = {};
+    for (const s of results) for (const [k, v] of Object.entries(s.metrics ?? {})) all[`${s.id}.${k}`] = v;
+    return Object.keys(all).length ? { metrics: all } : {};
+  })(),
   ...(questions.length ? { openQuestions: questions } : {}),
 };
 const digest = digestOf(body);
