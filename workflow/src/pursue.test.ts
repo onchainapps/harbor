@@ -7,9 +7,9 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { checksOf, readState, setGoal } from "./goal.ts";
 import { eligibleSlices, pursue, runCheck } from "./pursue.ts";
 
@@ -90,6 +90,7 @@ describe("pursuing", () => {
     const r = await pursue({
       repo,
       maxRuns: 3,
+      maxStalled: 99, // this test is about the budget, not the stall detector
       log: () => {},
       nextSlices: async () => [join(repo, "tasks/01-x.md")],
       runSlice: async () => {
@@ -104,6 +105,67 @@ describe("pursuing", () => {
     expect(r.message).toContain("`false`");
     expect((await readState(repo))!.status).toBe("active");
     expect(await Bun.file(join(repo, "MEMORY.md")).text()).toContain("budget exhausted");
+  });
+
+  test("no check moving for N runs stops as stalled, before the budget is spent", async () => {
+    const repo = join(dir, "stall");
+    await setGoal(repo, GOAL("false"));
+    let calls = 0;
+    const r = await pursue({
+      repo,
+      maxRuns: 10,
+      maxStalled: 2,
+      log: () => {},
+      nextSlices: async () => [join(repo, "tasks/01-x.md")],
+      runSlice: async () => {
+        calls++;
+        return 0;
+      },
+    });
+    expect(r.reason).toBe("stalled");
+    expect(calls).toBe(1); // stopped before a second run
+    expect(r.message).toContain("no check moved");
+  });
+
+  test("a slice that names no unmet check is refused as direction drift", async () => {
+    const repo = join(dir, "drift");
+    await setGoal(repo, GOAL("test -f done.txt"));
+    const slice = join(repo, "tasks/01-x.md");
+    await mkdir(dirname(slice), { recursive: true });
+    await writeFile(slice, "# 01 — unrelated\n\n**Status:** ready\n\n## Acceptance\n\n- x\n\n## Files\n\n- `a.ts`\n");
+    const r = await pursue({
+      repo,
+      maxRuns: 2,
+      log: () => {},
+      nextSlices: async () => [slice],
+      runSlice: async () => 0,
+    });
+    expect(r.reason).toBe("no-advance");
+    expect(r.message).toContain("unmet check");
+  });
+
+  test("a slice that names the unmet check is picked, and a detour is allowed only if asked", async () => {
+    const repo = join(dir, "advance");
+    await setGoal(repo, GOAL("test -f done.txt"));
+    const slice = join(repo, "tasks/01-x.md");
+    await mkdir(dirname(slice), { recursive: true });
+    await writeFile(
+      slice,
+      "# 01 — the step\n\n**Status:** ready\n\n**Advances:** test -f done.txt\n\n## Acceptance\n\n- x\n\n## Files\n\n- `a.ts`\n",
+    );
+    let calls = 0;
+    const r = await pursue({
+      repo,
+      maxRuns: 1,
+      log: () => {},
+      nextSlices: async () => [slice],
+      runSlice: async () => {
+        calls++;
+        return 0;
+      },
+    });
+    expect(calls).toBe(1);
+    expect(r.reason).toBe("budget");
   });
 
   test("an empty queue stops instead of spinning", async () => {

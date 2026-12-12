@@ -121,6 +121,27 @@ Those are warnings, not failures — the gate works without an agent; `run`/`wat
 patches no run references (`! [salvage] 1 patch(es) no run references — oldest … (12d)`), so a rescue from last month
 cannot rot silently; `--strict` makes it block.
 
+### Guards: a run cannot pass without work
+
+Before the gate is allowed to speak, three checks run (issues #26, #27, #28):
+
+| check | outcome |
+|---|---|
+| the agent never ran (`provider-unavailable`, 429, gateway drain) | `blocked-infra` — gate skipped, slice stays `ready` |
+| the branch changed none of the slice's `## Files` | `no-op` — a `MEMORY.md`-only diff is never a pass |
+| `## Acceptance` names a backticked artifact that is not on the branch | `acceptance-missing` |
+
+A reviewer that cannot be reached is infrastructure, not a verdict: one retry after 3 s, then `blocked-infra` (or
+`review-pending` for an answer with no `VERDICT:`), and the slice is not flipped to `blocked`. Resume the review phase
+against the kept branch without re-running the agent:
+
+```bash
+harbor run --repo . --resume night/07-x --base main
+```
+
+A gate with no compiler or test step is also called out when the slice touches code — `run` warns instead of letting a
+docs verdict pass for a code change.
+
 ### Dashboard
 
 ```bash

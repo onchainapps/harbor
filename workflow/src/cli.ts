@@ -76,7 +76,7 @@ function usage(): void {
   harbor skills add <git-url> | sync [--check] | list | remove <name>
   harbor goal set <file|-> | show | status | launch | done "<evidence>" | clear
   harbor salvage --repo <tree> [--slug name]
-  harbor pursue [--repo DIR] [--max-runs N] [--profile AGENT] [--dry-run]
+  harbor pursue [--repo DIR] [--max-runs N] [--max-stalled N] [--allow-detour [N]] [--profile AGENT] [--dry-run]
   harbor watch --repo DIR [--once] [--goal]   # loop: pick → run → merge → wait; --goal advances GOAL.md
   harbor slices
   harbor new <slug> "<title>"

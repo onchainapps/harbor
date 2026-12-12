@@ -18,7 +18,7 @@
  *   harbor goal clear [--repo DIR]
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { appendMemory, MEMORY_FILE } from "./memory.ts";
@@ -141,6 +141,11 @@ export function checksOf(text: string): string[] {
     }
   }
   return [...new Set(out)];
+}
+
+/** The check a slice claims to advance: `**Advances:** docs/reports/02-expert.md` (issue #26). */
+export function advancesOf(text: string): string | undefined {
+  return /^\*\*Advances:\*\*\s*(.+)$/im.exec(text)?.[1]?.trim();
 }
 
 /** `WAIT UNTIL: 2026-12-06T02:00:00Z` — the engine parks instead of burning a run on a closed GPU window. */
@@ -493,11 +498,41 @@ if (import.meta.main) {
   if (cmd === "status") {
     const text = await readGoal(repo);
     const state = await readState(repo);
+    const withChecks = argv.includes("--check");
     if (json) {
       console.log(JSON.stringify({ repo, state, goal: text ? parseGoal(text) : null }, null, 2));
       process.exit(0);
     }
     console.log(summariseGoal(state, text));
+    // Goal-first status (issue #26): the unmet checks, then the slices that claim to advance them, then the strays.
+    const checks = text ? checksOf(text) : [];
+    if (withChecks && checks.length) {
+      const unmet: string[] = [];
+      console.log("\nchecks:");
+      for (const c of checks) {
+        const p = Bun.spawnSync(["bash", "-c", c], { cwd: repo, stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+        const ok = (p.exitCode ?? 1) === 0;
+        console.log(`  ${ok ? "✓" : "✗"} ${c}`);
+        if (!ok) unmet.push(c);
+      }
+      const tasksDir = join(repo, "tasks");
+      const next: string[] = [];
+      const stray: string[] = [];
+      try {
+        for (const f of readdirSync(tasksDir).filter((x) => x.endsWith(".md")).sort()) {
+          const body = await readFile(join(tasksDir, f), "utf8").catch(() => "");
+          const adv = advancesOf(body);
+          if (!adv) stray.push(f);
+          else if (unmet.some((u) => u.toLowerCase().includes(adv.toLowerCase()) || adv.toLowerCase().includes(u.toLowerCase())))
+            next.push(`${f} → ${adv}`);
+        }
+      } catch {
+        /* no queue */
+      }
+      if (unmet.length) console.log(`\nunmet (${unmet.length}) — next slices:\n${next.length ? next.map((n) => `  ${n}`).join("\n") : "  (none — the goal is being starved)"}`);
+      if (stray.length) console.log(`\nstray slices (no **Advances:**): ${stray.length} — ${stray.slice(0, 5).join(", ")}`);
+      process.exit(unmet.length ? 1 : 0);
+    }
     process.exit(text || state ? 0 : 1);
   }
 

@@ -119,6 +119,13 @@ A step can go beyond exit codes: `capture` pulls numbers into the evidence (`ben
 compares a produced file against a reference (exact bytes, or relative numeric tolerance; `HARBOR_UPDATE_GOLDEN=1`
 accepts a new golden). The threshold stays in the script whose diff a human reviews — never an expression in a recipe.
 
+## Guards before the gate
+
+A run cannot pass without work. Before the gate: the agent must have actually run (`blocked-infra` otherwise), the
+branch must touch a file the slice's `## Files` names (`no-op` otherwise — a `MEMORY.md`-only diff is never a pass), and
+any backticked artifact in `## Acceptance` must exist on the branch. A reviewer that cannot be reached is
+`blocked-infra` / `review-pending`, never a rejection; resume with `harbor run --resume <branch>`.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment
