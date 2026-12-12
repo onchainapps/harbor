@@ -11,6 +11,49 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.38.0] — 2026-12-12
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`. Slices gain an optional
+`**Advances:**` field; goals gain `harbor goal status --check`.
+
+### Added — a run cannot pass without work (#27) and infra is not a verdict (#28)
+
+- **Pre-gate guards.** Before the gate runs: agent-liveness (`blocked-infra` when the agent never ran), a **no-op
+  check** against the slice's `## Files` (`no-op` when the branch changed none of them — a `MEMORY.md`-only diff is
+  never a pass), and an **Acceptance artifact check** for backticked paths. Verified end to end:
+
+  ```
+  ! gate skipped: slice lists src/x.ts; the branch changed nothing
+  → gate: fail (no-op)                          STOPPED — no-op
+  ! gate skipped: the agent never ran: quota
+  → gate: fail (blocked-infra)                  STOPPED — blocked-infra
+  ```
+
+- **Infra classification for the reviewer.** 429 / gateway drain / `update_paused` / timeouts are `blocked-infra`, not
+  `review-reject`: one retry after 3 s, then the branch is kept and the slice **stays `ready`**. An answer with no
+  verdict is `review-pending`. Only a real `VERDICT: reject` still blocks a slice.
+
+- **`harbor run --resume <branch>`** re-runs the review phase against the existing branch — no agent, no worktree
+  reconstruction. Verified: `resume night/01-x: merge · …` and exit 0.
+
+- **Docs-gate warning.** A recipe with no compiler/test step judging a slice whose `## Files` are code now logs
+  `! gate "…" has no compiler or test step, but the slice touches code — this verdict proves little`.
+
+### Added — goal direction (#26)
+
+- **`**Advances:** <check-or-path>` in a slice.** `pursue` only picks slices that name an unmet check; when none do it
+  stops `no-advance` with *"the goal is being starved by unrelated work"* instead of running the whole queue. `--allow-detour
+  [N]` buys a bounded number of unrelated slices per call.
+- **Stall detector.** N consecutive runs (default 3, `--max-stalled`) without a check flipping stops `pursue` as
+  `stalled` and writes one `MEMORY.md` question.
+- **`harbor goal status --check`** prints each check with ✓/✗, the slices that would advance the unmet ones, and the
+  strays that name no check.
+
+### Tests
+
+- 12 new: policy (infra classification, slice-file matching, acceptance artifacts, advances matching, docs-gate
+  detection), pursue (stalled, no-advance, advances-aware pick), plus the guards exercised end to end. 205 total.
+
 ## [0.37.0] — 2026-12-11
 
 **Action for consumers:** `bun run dashboard:build` (dashboard only; CLI unchanged).

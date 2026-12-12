@@ -28,6 +28,7 @@ import { runReview, shouldReview } from "./review.ts";
 import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPrompt } from "./tests-first.ts";
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
 import { removeWorktree, salvage } from "./salvage.ts";
+import { acceptanceArtifacts, classifyInfra, missingArtifacts, recipeLooksDocsOnly, sliceFiles, touchesSlice } from "./policy.ts";
 import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -67,6 +68,8 @@ interface Opts {
   noReview: boolean;
   /** Review even a docs-only diff. */
   reviewAll: boolean;
+  /** Resume a kept branch at the review phase (issue #28): re-run only what failed. */
+  resume: string;
 }
 
 function parse(): Opts {
@@ -83,13 +86,13 @@ function parse(): Opts {
   }
   const repo = arg("--repo");
   const slice = arg("--slice");
-  if (!repo || !slice) {
-    console.error("run: --repo and --slice are required");
+  if (!repo || (!slice && !argv.includes("--resume"))) {
+    console.error("run: --repo and --slice are required (or --repo and --resume <branch>)");
     process.exit(2);
   }
   return {
     repo: resolve(repo),
-    slice: resolve(slice),
+    slice: slice ? resolve(slice) : "",
     recipe: arg("--recipe") ?? "",
     profile: arg("--profile") ?? "",
     base: arg("--base") ?? "HEAD",
@@ -105,6 +108,7 @@ function parse(): Opts {
     goal: arg("--goal") ?? "",
     noReview: argv.includes("--no-review"),
     reviewAll: argv.includes("--review"),
+    resume: arg("--resume") ?? "",
   };
 }
 
@@ -175,6 +179,31 @@ function resolveSkill(name: string, repo: string, profile: string): "repo" | "pr
 
 async function main(): Promise<number> {
   const o = parse();
+
+  // `--resume <branch>`: the run already produced a branch; only a phase failed (usually the reviewer's transport).
+  // Re-run that phase against the existing branch instead of making a human reconstruct gate + review by hand.
+  if (o.resume) {
+    if (!existsSync(o.repo)) {
+      console.error(`run: repo does not exist: ${o.repo}`);
+      return 2;
+    }
+    const base = o.base !== "HEAD" ? o.base : "main";
+    const sliceText = o.slice && existsSync(o.slice) ? await Bun.file(o.slice).text() : undefined;
+    const rv = await runReview({ repo: o.repo, base, head: o.resume, sliceText, profile: o.profile || undefined });
+    const status = rv.verdict === "merge" ? "review-merge" : rv.verdict === "reject" ? "review-reject" : "review-pending";
+    log(`resume ${o.resume}: ${rv.verdict} · ${rv.diffBytes} bytes · ${rv.ms}ms`);
+    for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
+    await append({
+      slice: o.resume,
+      recipe: o.recipe || "-",
+      repo: o.repo,
+      verdict: rv.verdict === "merge" ? "pass" : "fail",
+      status,
+      review: rv.verdict === "merge" ? "merged" : rv.verdict === "reject" ? "rejected" : "pending",
+    });
+    return rv.verdict === "merge" ? 0 : 1;
+  }
+
   const slug = slugOf(o.slice);
   const branch = `night/${slug}`;
   const started = Date.now();
@@ -650,6 +679,43 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     }
   }
 
+  // 3b. Three ways a run can lie if the gate speaks first: the agent never ran, the branch did not change what the
+  // slice said it would, or the Acceptance names an artifact the branch does not contain. None of them is a verdict on
+  // the code, so the gate is not run (issues #27, #28).
+  let preGate: { status: string; why: string } | null = null;
+  if (infraFailure) {
+    preGate = { status: "blocked-infra", why: `the agent never ran: ${infraFailure}` };
+  } else if (!o.dryRun) {
+    const dirty = (await out(wt, ["git", "status", "--porcelain"]))
+      .text.split("\n")
+      .filter(Boolean)
+      .map((l) => l.replace(/^\s*\S+\s+/, "").trim());
+    const committed = (await out(wt, ["git", "diff", "--name-only", baseSha, "HEAD"])).text.split("\n").filter(Boolean);
+    const changed = [...new Set([...committed, ...dirty])];
+    const listed = sliceFiles(sliceText);
+    if (listed.length && !touchesSlice(listed, changed)) {
+      preGate = {
+        status: "no-op",
+        why: `slice lists ${listed.slice(0, 3).join(", ")}; the branch changed ${changed.join(", ") || "nothing"}`,
+      };
+    } else {
+      const missing = missingArtifacts(acceptanceArtifacts(sliceText), (f) => existsSync(join(wt, f)));
+      if (missing.length) {
+        preGate = { status: "acceptance-missing", why: `Acceptance names ${missing.join(", ")}; not present on the branch` };
+      }
+    }
+    // A docs gate cannot judge a code slice. Warn loudly rather than pretend the verdict means the build works.
+    if (!preGate && listed.length && listed.some((f) => /\.(ts|tsx|js|py|rs|go|hs|ak|sol)$/.test(f))) {
+      const rp = o.recipe ? (o.recipe.endsWith(".json") ? resolve(o.recipe) : join(RECIPES, `${o.recipe}.json`)) : "";
+      if (rp && existsSync(rp)) {
+        const rec = (await Bun.file(rp).json()) as { steps?: { cmd: string }[] };
+        if (recipeLooksDocsOnly(rec.steps ?? [])) {
+          logWarn(`! gate "${o.recipe}" has no compiler or test step, but the slice touches code — this verdict proves little`);
+        }
+      }
+    }
+  }
+
   // 4. the gate — this is the only thing that decides pass/fail
   // A slice may name extra gate steps in a `## Gate` section. Those run IN the gate, not as prose, which is the
   // fix for L8: "acceptance the gate does not run" is acceptance nobody checks.
@@ -692,6 +758,14 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     wt,
     "--json",
   ];
+  let gateOut = "";
+  let gateErr = "";
+  let gateExit = 1;
+  if (preGate) {
+    gateOut = JSON.stringify({ verdict: "fail", status: preGate.status, digest: "" });
+    gateErr = preGate.why;
+    logWarn(`! gate skipped: ${preGate.why}`);
+  } else {
   const gateProc = Bun.spawn(["bun", ...verifyArgs], {
     cwd: ROOT,
     stdout: "pipe",
@@ -699,9 +773,10 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     // Gate steps get the base the run started from, so a slice can scope itself without guessing HEAD~1.
     env: { ...process.env, HARBOR_BASE: baseSha, HARBOR_SLICE: slug, HARBOR_BRANCH: branch },
   });
-  const gateOut = await new Response(gateProc.stdout).text();
-  const gateErr = await new Response(gateProc.stderr).text();
-  const gateExit = await gateProc.exited;
+  gateOut = await new Response(gateProc.stdout).text();
+  gateErr = await new Response(gateProc.stderr).text();
+  gateExit = await gateProc.exited;
+  }
 
   let verdict: RunRecord["verdict"] = gateExit === 0 ? "pass" : "fail";
   let status = "unknown";
@@ -782,21 +857,39 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       log(`→ review: skipped (${decision.why})`);
     } else {
       log(`→ review: ${decision.why}`);
-      const rv = await runReview({
+      const reviewArgs = {
         repo: o.repo,
         base: baseSha,
         head: branch,
         sliceText,
         agentCmd: o.agent || undefined,
         profile: reviewProfile || o.profile || undefined,
-      });
+      };
+      let rv = await runReview(reviewArgs);
+      // One retry on a transport failure: the branch is fine, the reviewer's gateway was not (issue #28).
+      if (rv.verdict === "unparseable" && classifyInfra(rv.reasons.join("\n"))) {
+        logWarn("! reviewer transport failed — one retry in 3s");
+        await new Promise((r) => setTimeout(r, 3000));
+        rv = await runReview(reviewArgs);
+      }
       log(`→ review: ${rv.verdict} · ${rv.diffBytes} bytes${rv.truncated ? " (truncated)" : ""} · ${rv.ms}ms`);
       for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
       if (rv.verdict !== "merge") {
         verdict = "fail";
+        // A reviewer that could not be reached (429, gateway draining, timeout) is infrastructure, not a judgement.
+        // It must not block the slice, and it must not be reported as a rejection (issue #28).
+        const infra = rv.verdict === "unparseable" && classifyInfra(rv.reasons.join("\n"));
+        if (infra) {
+          status = "blocked-infra";
+          logWarn("! review transport failed — branch kept as review-pending; resumable with `harbor review --head " + branch + "`");
+        } else if (rv.verdict === "unparseable") {
+          status = "review-pending";
+          logWarn("! reviewer answered without a verdict — branch kept as review-pending; slice stays ready");
+        } else
         status = `review-${rv.verdict}`;
         // A rejected slice must not still read `ready`: the board would show it as queued and `pursue` would claim it
         // again without a human deciding that a rejected change should be retried.
+        if (status.startsWith("review-reject"))
         try {
           const sliceFile = resolve(o.slice);
           const before = await Bun.file(sliceFile).text();

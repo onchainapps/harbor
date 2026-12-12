@@ -21,8 +21,9 @@
 import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
-import { GOAL_FILE, checksOf, markAchieved, parseGoal, readGoal, readState, waitUntilOf } from "./goal.ts";
+import { GOAL_FILE, advancesOf, checksOf, markAchieved, parseGoal, readGoal, readState, waitUntilOf } from "./goal.ts";
 import { appendMemory } from "./memory.ts";
+import { advancesMatch } from "./policy.ts";
 import { pickGate } from "./recipe.ts";
 import { judgeLocal, judge as judgeQueue, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
 import { readdir } from "node:fs/promises";
@@ -54,10 +55,24 @@ export interface PursueOpts {
   now?: () => number;
   /** Injected for tests: status of the last ledger line (used to stop on a `dirty` run). */
   statusOfLastRun?: () => Promise<string | undefined>;
+  /** Allow slices that do not name an unmet check as a detour; budget is per pursue call. */
+  allowDetour?: boolean;
+  detourBudget?: number;
+  /** Stop after N runs where no check flipped (default 3). */
+  maxStalled?: number;
   log?: (line: string) => void;
 }
 
-export type StopReason = "met" | "budget" | "run-failed" | "dirty" | "no-queue" | "no-goal" | "no-checks";
+export type StopReason =
+  | "met"
+  | "budget"
+  | "run-failed"
+  | "dirty"
+  | "no-queue"
+  | "no-goal"
+  | "no-checks"
+  | "no-advance"
+  | "stalled";
 
 export interface PursueResult {
   status: "done" | "stopped";
@@ -191,6 +206,9 @@ export async function pursue(opts: PursueOpts): Promise<PursueResult> {
 
   let runs = 0;
   let lastChecks: CheckOutcome[] = [];
+  let passing = 0;
+  let stalled = 0;
+  let detours = opts.allowDetour ? (opts.detourBudget ?? 1) : 0;
 
   for (let i = 0; i < maxRuns; i++) {
     log(`\n── pursue ${i + 1}/${maxRuns} · ${parseGoal(text).title}`);
@@ -208,6 +226,28 @@ export async function pursue(opts: PursueOpts): Promise<PursueResult> {
         message: `goal met — ${evidence}`,
       };
     }
+    // Direction check (issue #26): a correct gate is not a moved goal. If N runs pass without a check flipping, stop
+    // and demand a re-plan instead of grinding through the whole queue.
+    const passingNow = lastChecks.filter((c) => c.exit === 0).length;
+    if (passingNow > passing) {
+      passing = passingNow;
+      stalled = 0;
+    } else {
+      stalled++;
+    }
+    if (stalled >= (opts.maxStalled ?? 3)) {
+      await appendMemory(repo, "questions", `pursue: goal stalled — ${stalled} run(s) without a check moving (${evidenceOf(lastChecks)})`, {
+        by: "harbor",
+      });
+      return {
+        status: "stopped",
+        reason: "stalled",
+        runs,
+        checks: lastChecks,
+        message: `stopped: no check moved in ${stalled} run(s) — re-plan the path before spending more budget`,
+      };
+    }
+
     if (opts.dryRun) {
       log("   (dry-run: not running a slice)");
       break;
@@ -227,7 +267,39 @@ export async function pursue(opts: PursueOpts): Promise<PursueResult> {
       };
     }
 
-    const slice = queue[0]!;
+    // Only slices that claim to advance an unmet check are goal work; anything else is a detour and needs an explicit
+    // allowance (and a budget), so research spikes stay bounded.
+    const unmet = lastChecks.filter((c) => c.exit !== 0).map((c) => c.cmd);
+    const scored: { path: string; advances?: string; unknown?: boolean }[] = [];
+    for (const path of queue) {
+      const text = await Bun.file(path).text().catch(() => null);
+      // An unreadable slice cannot be judged: treat it as advancing rather than starving the loop on a path that does
+      // not exist (tests, or a queue entry removed between listing and picking).
+      scored.push(text === null ? { path, unknown: true } : { path, advances: advancesOf(text) });
+    }
+    const advancing = scored.filter((s) => s.unknown || advancesMatch(s.advances, unmet));
+    let slice = advancing[0]?.path ?? "";
+    if (!slice) {
+      if (detours > 0 && scored[0]) {
+        slice = scored[0].path;
+        detours--;
+        log(`→ detour (${detours} left): ${slice} does not name an unmet check`);
+      } else {
+        await appendMemory(
+          repo,
+          "questions",
+          `pursue: no eligible slice advances an unmet check — add \`**Advances:**\` to a slice or allow a detour (${unmet.join("; ")})`,
+          { by: "harbor" },
+        );
+        return {
+          status: "stopped",
+          reason: "no-advance",
+          runs,
+          checks: lastChecks,
+          message: `stopped: ${scored.length} eligible slice(s), none advances an unmet check — the goal is being starved by unrelated work`,
+        };
+      }
+    }
     log(`→ slice: ${slice}`);
     runs++;
     const exit = await runSlice(slice);
@@ -282,9 +354,13 @@ if (import.meta.main) {
   const json = argv.includes("--json");
   const repo = resolve(argOf(argv, "--repo") ?? process.cwd());
   const maxRuns = Number(argOf(argv, "--max-runs") ?? "6") || 6;
+  const detourArg = argOf(argv, "--allow-detour");
   const res = await pursue({
     repo,
     maxRuns,
+    allowDetour: detourArg !== undefined,
+    detourBudget: Number(detourArg ?? "0") || 1,
+    maxStalled: Number(argOf(argv, "--max-stalled") ?? "3") || 3,
     profile: argOf(argv, "--profile"),
     recipe: argOf(argv, "--recipe"),
     agent: argOf(argv, "--agent"),
