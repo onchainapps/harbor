@@ -126,6 +126,13 @@ branch must touch a file the slice's `## Files` names (`no-op` otherwise — a `
 any backticked artifact in `## Acceptance` must exist on the branch. A reviewer that cannot be reached is
 `blocked-infra` / `review-pending`, never a rejection; resume with `harbor run --resume <branch>`.
 
+## Provenance
+
+A promotion/daily slice declares `## Provenance`: `commit <sha>`, `feature file:<path>` / `feature grep:<pattern>`,
+`incumbent <freeze>`, `prefill <tok/s>`. `run` checks it before the gate and stops `provenance-missing`; `harbor promote
+--incumbent <freeze> --candidate <freeze>` refuses a candidate that dropped a feature or regressed cold prefill. The
+freeze carries `PROVENANCE.json` — checked, not prose.
+
 ## Project memory
 
 `MEMORY.md` in the repo is the why: decisions with reasons, dead ends ("tried, failed, do not retry"), environment
