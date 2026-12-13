@@ -29,6 +29,7 @@ import { authorPrompt, implementPrompt, isRed, outsideTestPaths, testReviewPromp
 import { MEMORY_FILE, appendMemory, lostLines, readMemory, summarise } from "./memory.ts";
 import { removeWorktree, salvage } from "./salvage.ts";
 import { acceptanceArtifacts, classifyInfra, missingArtifacts, recipeLooksDocsOnly, sliceFiles, touchesSlice } from "./policy.ts";
+import { checkProvenance, parseProvenance } from "./provenance.ts";
 import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
@@ -702,6 +703,15 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
       const missing = missingArtifacts(acceptanceArtifacts(sliceText), (f) => existsSync(join(wt, f)));
       if (missing.length) {
         preGate = { status: "acceptance-missing", why: `Acceptance names ${missing.join(", ")}; not present on the branch` };
+      }
+    }
+    // Provenance: a promotion/daily slice names the commits and feature markers its base must carry. A rebuild that
+    // silently dropped the incumbent's engine work must fail here, not pass a gate that never asked (issue #30).
+    if (!preGate) {
+      const prov = parseProvenance(sliceText);
+      if (prov.commits.length || prov.features.length) {
+        const res = await checkProvenance(wt, prov);
+        if (!res.ok) preGate = { status: "provenance-missing", why: res.missing.join("; ") };
       }
     }
     // A docs gate cannot judge a code slice. Warn loudly rather than pretend the verdict means the build works.

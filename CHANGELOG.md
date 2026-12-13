@@ -11,6 +11,44 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.39.0] — 2026-12-13
+
+**Action for consumers:** `harbor upgrade`. Promotion/daily slices may carry `## Provenance`; new verb `harbor promote`.
+
+### Added — promotion must prove provenance (#30)
+
+- **`## Provenance` on a slice** — `commit <sha>` (must be an ancestor), `feature file:<path>` / `feature grep:<pattern>`
+  (markers that must exist), `incumbent <freeze>`, `prefill <tok/s>` floor. `run` checks it **before the gate**:
+  a rebuild that dropped the incumbent's engine work stops `provenance-missing` instead of passing a gate that never
+  asked. Verified end to end:
+
+  ```
+  ! gate skipped: marker file missing: src/ced.rs
+  → gate: fail (provenance-missing)
+  ```
+
+- **`harbor promote --incumbent <freeze> --candidate <freeze>`** — compares `PROVENANCE.json` files: the candidate must
+  carry every incumbent feature and must not regress cold prefill. Verified:
+
+  ```
+  promote refused:
+    ✗ candidate lacks incumbent feature: ced_prefill_split
+    ✗ cold prefill regressed: 1500 < 3433 tok/s
+  promote ok: cand-ced carries 3 feature(s) · binary f81dd0256576 · prefill 3600 tok/s
+  ```
+
+  `harbor promote --check-slice <slice.md> --repo .` runs the same ancestor/marker check `run` performs, so a
+  conductor can ask the question without starting a run.
+
+- **`PROVENANCE.json` in the freeze** — source HEAD, commits, features, binary sha256, recorded cold prefill. `promote`
+  reads it rather than a prose MANIFEST; the thing checked is the thing measured. An identical binary naming no new
+  commits is also refused as a promotion that proves nothing.
+
+### Tests
+
+- 10 new: section parsing, ancestor/marker checks (passing, missing commit, missing file, missing grep), freeze
+  comparison (superset, CED dropped, prefill regression, no prefill, identical binary), file round-trip. 215 total.
+
 ## [0.38.0] — 2026-12-12
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name> --all`. Slices gain an optional

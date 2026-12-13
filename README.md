@@ -142,6 +142,45 @@ harbor run --repo . --resume night/07-x --base main
 A gate with no compiler or test step is also called out when the slice touches code — `run` warns instead of letting a
 docs verdict pass for a code change.
 
+### Provenance — a promotion must prove it carries the incumbent
+
+`MANIFEST` names a source commit; it does not name a feature set. A daily rebuilt from the named commit can pass every
+gate and drop engine work the served binary had. A promotion slice declares what its base must contain:
+
+```markdown
+## Provenance
+
+- commit `30872f44`
+- feature `file:crates/engine/ced.rs`
+- feature `grep:ced_prefill_split`
+- incumbent `ds41-kvrep270-20261213`
+- prefill 2500
+```
+
+`run` checks it before the gate (`git merge-base --is-ancestor`, marker files, grep markers) and stops
+`provenance-missing` — the gate never speaks about a tree that lacks the incumbent's features. Verified:
+
+```
+! gate skipped: marker file missing: src/ced.rs
+→ gate: fail (provenance-missing)
+```
+
+Before `CURRENT` moves, compare the two freezes:
+
+```bash
+harbor promote --incumbent <freeze> --candidate <freeze>          # features + cold prefill
+harbor promote --check-slice tasks/04-daily.md --repo .           # the same check run performs
+```
+
+```
+promote refused:
+  ✗ candidate lacks incumbent feature: ced_prefill_split
+  ✗ cold prefill regressed: 1500 < 3433 tok/s
+```
+
+A freeze carries `PROVENANCE.json` (source HEAD, commits, features, binary sha256, cold prefill); `promote` reads it
+rather than a prose MANIFEST, so the thing that is checked is the thing that was measured.
+
 ### Dashboard
 
 ```bash

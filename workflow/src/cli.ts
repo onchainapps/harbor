@@ -76,6 +76,8 @@ function usage(): void {
   harbor skills add <git-url> | sync [--check] | list | remove <name>
   harbor goal set <file|-> | show | status | launch | done "<evidence>" | clear
   harbor salvage --repo <tree> [--slug name]
+  harbor promote --incumbent <freeze> --candidate <freeze> [--no-prefill]
+  harbor promote --check-slice <slice.md> --repo <path>
   harbor pursue [--repo DIR] [--max-runs N] [--max-stalled N] [--allow-detour [N]] [--profile AGENT] [--dry-run]
   harbor watch --repo DIR [--once] [--goal]   # loop: pick → run → merge → wait; --goal advances GOAL.md
   harbor slices
@@ -134,6 +136,10 @@ async function main(): Promise<number> {
     case "goal":
       // `harbor goal set|show|status|done|clear` — the standing intent, carried into every run's prompt.
       return run("goal.ts", rest);
+
+    case "promote":
+      // `harbor promote --incumbent <freeze> --candidate <freeze>` — prove the candidate carries the incumbent.
+      return run("provenance.ts", rest);
 
     case "salvage":
       // `harbor salvage --repo <tree>` — commit a dirty tree to wip/* and export a patch before anything removes it.
