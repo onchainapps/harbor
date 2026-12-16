@@ -11,6 +11,27 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.41.0] — 2026-12-16
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Fixed — `harbor upgrade` no longer refuses on clean local commits (#34)
+
+- A checkout whose local `main` carries commits of its own (custom recipes under `workflow/recipes/`, for example)
+  now upgrades instead of stopping at `not a fast-forward`: `harbor upgrade` fast-forwards when there are no local
+  commits and **rebases local commits onto `origin/main`** when the tracked worktree is clean. Disjoint file sets
+  advance without manual conflict resolution; untracked files are preserved.
+- A real conflict still stops safely: the rebase is left in place (`git rebase --continue` / `--abort`) with the
+  exact command printed, so the local commits are never auto-dropped. A dirty tracked worktree refuses before any
+  rebase starts, also printing the command.
+- The logic lives in `workflow/src/upgrade.ts` (importable for tests); `harbor upgrade [--repo DIR]` gains the
+  optional `--repo` (needed to exercise the upgrade against a test checkout).
+
+### Tests
+
+- 6 upgrade tests: no-op, fast-forward, disjoint rebase (untracked file survives), conflict leaves the rebase in
+  place and the branch ref untouched, dirty tracked tree refuses first, CLI `--repo` exits 0 on a rebase.
+
 ## [0.40.0] — 2026-12-16
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
