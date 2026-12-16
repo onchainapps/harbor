@@ -205,7 +205,9 @@ That is also a human decision: run it only when asked, then report what it detec
 
 ## Staying current
 
-`harbor version` says how far behind origin you are; `harbor upgrade` fast-forwards and refuses anything else.
+`harbor version` says how far behind origin you are; `harbor upgrade` fast-forwards, or rebases local commits onto
+`origin/main` when the tracked worktree is clean, and refuses (printing the command) when a tree is dirty or a
+conflict must be resolved by hand.
 After a MINOR or MAJOR bump, `harbor skill install --profile <name>` refreshes this file. `CHANGELOG.md` classifies
 every release by what you have to do about it.
 
