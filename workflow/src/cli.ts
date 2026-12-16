@@ -71,14 +71,14 @@ function usage(): void {
   harbor init --repo DIR [--name slug] [--dry-run]
   harbor doctor --repo DIR [--json]
   harbor intake [--json] [--tasks DIR] [--pick N]
-  harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--dry-run]
+  harbor run --repo DIR --slice FILE [--recipe NAME] [--profile AGENT] [--agent-model M] [--agent-provider P] [--dry-run]
   harbor ledger [report|append --json '<rec>']
   harbor skills add <git-url> | sync [--check] | list | remove <name>
   harbor goal set <file|-> | show | status | launch | done "<evidence>" | clear
   harbor salvage --repo <tree> [--slug name]
   harbor promote --incumbent <freeze> --candidate <freeze> [--no-prefill]
   harbor promote --check-slice <slice.md> --repo <path>
-  harbor pursue [--repo DIR] [--max-runs N] [--max-stalled N] [--allow-detour [N]] [--profile AGENT] [--dry-run]
+  harbor pursue [--repo DIR] [--max-runs N] [--max-stalled N] [--allow-detour [N]] [--profile AGENT] [--agent-model M] [--agent-provider P] [--dry-run]
   harbor watch --repo DIR [--once] [--goal]   # loop: pick → run → merge → wait; --goal advances GOAL.md
   harbor slices
   harbor new <slug> "<title>"

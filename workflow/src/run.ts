@@ -9,7 +9,8 @@
  *
  * Usage:
  *   bun workflow/src/run.ts --repo <path> --slice tasks/01-x.md [--recipe <name>]
- *                          [--profile <agent>] [--base <ref>] [--dry-run] [--keep]
+ *                          [--profile <agent>] [--agent-model M] [--agent-provider P]
+ *                          [--base <ref>] [--dry-run] [--keep]
  *
  * --dry-run does everything except invoking the agent and pushing: it proves the plumbing on a throwaway repo.
  *
@@ -31,6 +32,7 @@ import { removeWorktree, salvage } from "./salvage.ts";
 import { acceptanceArtifacts, classifyInfra, missingArtifacts, recipeLooksDocsOnly, sliceFiles, touchesSlice } from "./policy.ts";
 import { checkProvenance, parseProvenance } from "./provenance.ts";
 import { GOAL_FILE, goalBlock, goalFromSlice, readGoal, recordRun, setGoal } from "./goal.ts";
+import { describeRoute, hermesOneshot, parseAgentRoute, type AgentRoute } from "./agent.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -51,6 +53,8 @@ interface Opts {
   slice: string;
   recipe: string;
   profile: string;
+  /** Per-run Hermes -m / --provider overlay. Profile stays identity (issue #32). */
+  route: AgentRoute;
   base: string;
   dryRun: boolean;
   keep: boolean;
@@ -81,7 +85,7 @@ function parse(): Opts {
   };
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--base REF] [--dry-run] [--keep] [--goal FILE|-]",
+      "usage: run.ts --repo <path> --slice <file> [--recipe NAME] [--profile AGENT] [--agent-model M] [--agent-provider P] [--base REF] [--dry-run] [--keep] [--goal FILE|-]",
     );
     process.exit(2);
   }
@@ -96,6 +100,7 @@ function parse(): Opts {
     slice: slice ? resolve(slice) : "",
     recipe: arg("--recipe") ?? "",
     profile: arg("--profile") ?? "",
+    route: parseAgentRoute(argv),
     base: arg("--base") ?? "HEAD",
     dryRun: argv.includes("--dry-run"),
     keep: argv.includes("--keep"),
@@ -190,7 +195,7 @@ async function main(): Promise<number> {
     }
     const base = o.base !== "HEAD" ? o.base : "main";
     const sliceText = o.slice && existsSync(o.slice) ? await Bun.file(o.slice).text() : undefined;
-    const rv = await runReview({ repo: o.repo, base, head: o.resume, sliceText, profile: o.profile || undefined });
+    const rv = await runReview({ repo: o.repo, base, head: o.resume, sliceText, profile: o.profile || undefined, route: o.route });
     const status = rv.verdict === "merge" ? "review-merge" : rv.verdict === "reject" ? "review-reject" : "review-pending";
     log(`resume ${o.resume}: ${rv.verdict} · ${rv.diffBytes} bytes · ${rv.ms}ms`);
     for (const x of rv.reasons.slice(0, 4)) log(`   · ${x}`);
@@ -415,6 +420,7 @@ async function main(): Promise<number> {
         worktree: wt,
         agentCmd: o.agent || undefined,
         profile: o.profile || undefined,
+        route: o.route,
         taskFile: o.slice,
         concurrency: width,
       });
@@ -442,10 +448,16 @@ async function main(): Promise<number> {
       : "";
     phaseAPrompt = authorPrompt({ sliceText, researchNotes: notesText, testPaths, testCmd });
     log("→ phase A: tests author (sees the task, not the implementation)");
-    const a = await shCaptured(wt, ["bash", "-lc", o.agent || `hermes -z ${JSON.stringify(phaseAPrompt)} --in ${wt}${o.profile ? ` -p ${o.profile}` : ""}`], {
-      HARBOR_PHASE: "tests",
-      HARBOR_TEST_PATHS: testPaths.join(","),
-    });
+    const a = await shCaptured(
+      wt,
+      o.agent
+        ? ["bash", "-lc", o.agent]
+        : hermesOneshot(phaseAPrompt, { profile: o.profile || undefined, route: o.route, inDir: wt }),
+      {
+        HARBOR_PHASE: "tests",
+        HARBOR_TEST_PATHS: testPaths.join(","),
+      },
+    );
     if (a.code !== 0) logWarn("! tests author exited non-zero — checking what it left behind");
 
     const changed = (await out(wt, ["git", "diff", "--name-only", `${baseSha}..HEAD`])).text
@@ -489,6 +501,7 @@ async function main(): Promise<number> {
       customPrompt: testReviewPrompt({ diff: testDiff.slice(0, 40_000), red, sliceText, testCmd }),
       agentCmd: o.agent || undefined,
       profile: o.profile || undefined,
+      route: o.route,
     });
     log(`→ phase A review: ${tr.verdict} · ${tr.ms}ms`);
     for (const x of tr.reasons.slice(0, 3)) log(`   · ${x}`);
@@ -569,14 +582,17 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
     log(
       o.agent
         ? `→ agent: STUB ${o.agent.slice(0, 60)}${o.agent.length > 60 ? "…" : ""}`
-        : `→ agent: hermes -z <prompt> --in ${wt}${o.profile ? ` (profile ${o.profile})` : ""}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`,
+        : `→ agent: hermes -z <prompt> --in ${wt}${describeRoute(o.profile || undefined, o.route)}${passSkills.length ? ` skills ${passSkills.join(",")}` : ""}`,
     );
     // NOTE: --no-restore-cwd is rejected by the gateway ("Unsupported gateway CLI options"), and --in is the
     // documented mechanism ("the gateway keeps the session's frozen cwd"). Isolation is therefore enforced by
     // the prompt header below plus the wrong-tree check after the run, not by a flag.
-    const cmd = ["hermes", "-z", prompt, "--in", wt];
-    if (o.profile) cmd.push("-p", o.profile);
-    if (passSkills.length) cmd.push("--skills", passSkills.join(","));
+    const cmd = hermesOneshot(prompt, {
+      profile: o.profile || undefined,
+      route: o.route,
+      inDir: wt,
+      skills: passSkills,
+    });
     // A stub agent is how the loop gets tested without a model. The prompt still goes to a file, so a stub can
     // read the same thing a real agent would: this is the seam that makes run/watch/merge deterministically testable.
     const key = runKey(o.repo, slug);
@@ -874,6 +890,7 @@ Before any edit: run \`pwd\` and confirm it prints that exact path. If it does n
         sliceText,
         agentCmd: o.agent || undefined,
         profile: reviewProfile || o.profile || undefined,
+        route: o.route,
       };
       let rv = await runReview(reviewArgs);
       // One retry on a transport failure: the branch is fine, the reviewer's gateway was not (issue #28).

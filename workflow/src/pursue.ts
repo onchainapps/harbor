@@ -13,7 +13,7 @@
  *   · `WAIT UNTIL:` parks instead of burning a run on a closed GPU window;
  *   · stopping is recorded: `goal done` (with the check output as evidence) or a budget line in MEMORY.md.
  *
- *   harbor pursue [--repo DIR] [--max-runs 6] [--profile AGENT] [--recipe NAME] [--dry-run] [--json]
+ *   harbor pursue [--repo DIR] [--max-runs 6] [--profile AGENT] [--agent-model M] [--agent-provider P] [--recipe NAME] [--dry-run] [--json]
  *
  * Exit: 0 goal met · 1 budget exhausted / run failed · 2 usage or no usable goal.
  */
@@ -27,6 +27,7 @@ import { advancesMatch } from "./policy.ts";
 import { pickGate } from "./recipe.ts";
 import { judgeLocal, judge as judgeQueue, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
 import { readdir } from "node:fs/promises";
+import { parseAgentRoute, pushAgentRoute, type AgentRoute } from "./agent.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -44,6 +45,8 @@ export interface PursueOpts {
   maxRuns?: number;
   profile?: string;
   recipe?: string;
+  /** Per-run Hermes overlay, forwarded to `run` (issue #32). */
+  route?: AgentRoute;
   dryRun?: boolean;
   /** Stub/script agent, passed through to `run --agent`. Used to exercise the loop without a model. */
   agent?: string;
@@ -198,6 +201,7 @@ export async function pursue(opts: PursueOpts): Promise<PursueResult> {
       if (recipe) args.push("--recipe", recipe);
       if (opts.profile) args.push("--profile", opts.profile);
       if (opts.agent) args.push("--agent", opts.agent);
+      pushAgentRoute(args, opts.route);
       if (opts.dryRun) args.push("--dry-run");
       const proc = spawn("bun", [RUN, ...args.slice(1)], { cwd: ROOT, stdio: "inherit", env: process.env });
       return await new Promise<number>((r) => proc.on("close", (c) => r(c ?? 1)));
@@ -364,6 +368,7 @@ if (import.meta.main) {
     profile: argOf(argv, "--profile"),
     recipe: argOf(argv, "--recipe"),
     agent: argOf(argv, "--agent"),
+    route: parseAgentRoute(argv),
     dryRun: argv.includes("--dry-run"),
     ...(json ? { log: (l: string) => process.stderr.write(`${l}\n`) } : {}),
   });

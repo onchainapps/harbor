@@ -1,0 +1,631 @@
+URL: https://github.com/lintsinghua/DeepAudit/blob/v3.0.0/README_EN.md
+HTTP: 200
+FETCHED: 2026-12-16T17:33:38.709331Z
+TITLE: DeepAudit/README_EN.md at v3.0.0 · lintsinghua/DeepAudit · GitHub
+
+# DeepAudit/README_EN.md at v3.0.0 · lintsinghua/DeepAudit
+
+# DeepAudit - Your AI Security Audit Team, Making Vulnerability Discovery Accessible
+
+
+
+[![DeepAudit Logo](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/logo.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/logo.png) 
+
+[![Version](https://camo.githubusercontent.com/3002a6c451e61cf24210887c6d6a938812e021e5e43cc8ff1c69d5f65b78a322/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f76657273696f6e2d332e382e352d626c75652e737667)](https://github.com/lintsinghua/DeepAudit/releases) [![License: AGPL-3.0](https://camo.githubusercontent.com/217101152a71bceeb8f47220351290f2f65b9d0bb851175110b452ae379e2bea/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4c6963656e73652d4147504c2d2d332e302d626c75652e737667)](https://www.gnu.org/licenses/agpl-3.0) [![React](https://camo.githubusercontent.com/6922955d0bf9474591072e0881eaef00471f8e34c0159d1f0ef80a7cd5d03a38/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f52656163742d31382d3631646166622e737667)](https://reactjs.org/) [![TypeScript](https://camo.githubusercontent.com/86128e9d06175d48c1eaf2942475331b404cdddac3db12666a3ad9a652161fb3/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f547970655363726970742d352e372d3331373863362e737667)](https://www.typescriptlang.org/) [![FastAPI](https://camo.githubusercontent.com/c37ea6f905ddd3f504a8e803bd00f09bb9bc20505a51e06847a5cec48260ed57/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f466173744150492d302e3130302b2d3030393638382e737667)](https://fastapi.tiangolo.com/) [![Python](https://camo.githubusercontent.com/7d15aadc6f4fafc4ae2cb4971eb61dec1d47979bd44ca245f42cbf15cc5fbed1/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f507974686f6e2d332e31312b2d3337373661622e737667)](https://www.python.org/) [![Ask DeepWiki](https://camo.githubusercontent.com/b876cdb51d268b8a0cfce1b2864a90ee8f7a16ac8d39c439d6367495a3b63dd9/68747470733a2f2f6465657077696b692e636f6d2f62616467652e737667)](https://deepwiki.com/lintsinghua/DeepAudit)
+
+[![Stars](https://camo.githubusercontent.com/dc5098c2c67946955f21c75d157ddcfae2037b3e07d6eab2a44dccfa43c98941/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6c696e7473696e676875612f4465657041756469743f7374796c653d736f6369616c)](https://github.com/lintsinghua/DeepAudit/stargazers) [![Forks](https://camo.githubusercontent.com/c83bb55e701e88e18f0d9ebf29fa9e446715a4a783805734442d772f79074c2a/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f666f726b732f6c696e7473696e676875612f4465657041756469743f7374796c653d736f6369616c)](https://github.com/lintsinghua/DeepAudit/network/members)
+
+[![lintsinghua%2FDeepAudit | Trendshift](https://camo.githubusercontent.com/57d35fde5aa91d6357329862ca29f830902281de6c3098942949d355a6d71101/68747470733a2f2f7472656e6473686966742e696f2f6170692f62616467652f7265706f7369746f726965732f3135363334)](https://trendshift.io/repositories/15634)
+
+[简体中文](/lintsinghua/DeepAudit/blob/v3.0.0/README.md) | **English** 
+
+[![DeepAudit Demo](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/DeepAudit.gif)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/DeepAudit.gif) 
+
+* * *
+
+## Screenshots
+
+
+
+### Agent Audit Entry
+
+
+
+[![Agent Audit Entry](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/Agent审计入口（首页）.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/Agent审计入口（首页）.png)
+
+*Quick access to Multi-Agent deep audit from the homepage*
+
+**Audit Flow Logs**  
+  
+ [![Audit Flow Logs](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/审计流日志.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/审计流日志.png)  
+ *Real-time visibility into agent reasoning and execution* 
+
+**Smart Dashboard**  
+  
+ [![Smart Dashboard](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/仪表盘.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/仪表盘.png)  
+ *Understand the overall security posture of a project at a glance* 
+
+**Instant Analysis**  
+  
+ [![Instant Analysis](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/即时分析.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/即时分析.png)  
+ *Paste code or upload files and get results in seconds* 
+
+**Project Management**  
+  
+ [![Project Management](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/项目管理.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/项目管理.png)  
+ *Import from GitHub/GitLab/Gitea and manage multiple projects together* 
+
+### Professional Reports
+
+
+
+[![Audit Report](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/审计报告示例.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/审计报告示例.png)
+
+*One-click export to PDF / Markdown / JSON* (the screenshot shows quick mode, not an Agent-mode report)
+
+[View the full Agent audit report example](https://lintsinghua.github.io/)
+
+* * *
+
+## CVE Vulnerability Discoveries
+
+
+
+### **DeepAudit has successfully discovered and obtained 49 CVE IDs and 6 GHSA security advisories**
+
+
+
+### **Across 17 well-known open-source projects**
+
+
+
+#### OpenClaw vulnerability research results
+
+
+
+The internal preview version of DeepAudit performed a deep security audit on the [OpenClaw](https://github.com/openclaw/openclaw) project and has so far discovered **6 security vulnerabilities**, all of which were officially confirmed and published as security advisories (GHSA). The issues cover command injection, signature verification bypass, remote code execution, credential exposure, resource exhaustion, and information disclosure, including multiple high-severity findings. More vulnerabilities are still being researched.
+
+| GHSA ID                                                                                             | Project  | Popularity                                                                                                                                                                                                                                                                                            | Vulnerability Type            | Severity |
+| --------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | -------- |
+| [GHSA-g353-mgv3-8pcj](https://github.com/advisories/GHSA-g353-mgv3-8pcj)                            | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Signature Verification Bypass | 8.6      |
+| [GHSA-99qw-6mr3-36qr](https://github.com/advisories/GHSA-99qw-6mr3-36qr)                            | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Code Execution                | 8.5      |
+| [GHSA-7h7g-x2px-94hj](https://github.com/advisories/GHSA-7h7g-x2px-94hj)                            | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Credential Exposure           | 6.9      |
+| [GHSA-g2f6-pwvx-r275](https://github.com/openclaw/openclaw/security/advisories/GHSA-g2f6-pwvx-r275) | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Command Injection             | Medium   |
+| [GHSA-jq3f-vjww-8rq7](https://github.com/openclaw/openclaw/security/advisories/GHSA-jq3f-vjww-8rq7) | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Resource Exhaustion           | High     |
+| [GHSA-xwcj-hwhf-h378](https://github.com/openclaw/openclaw/security/advisories/GHSA-xwcj-hwhf-h378) | OpenClaw | [![Stars](https://camo.githubusercontent.com/624280eb1148640dba19e1f64ea83e2b4e3f3a205a2a174fbd8e6b5e45534041/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f70656e636c61772f6f70656e636c61773f7374796c653d736f6369616c)](https://github.com/openclaw/openclaw/stargazers) | Information Disclosure        | Medium   |
+
+ 
+
+| CVE ID                                                            | Project      | Popularity                                                                                                                                                                                                                                                                                                                                                     | Vulnerability Type               | CVSS |
+| ----------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---- |
+| [CVE-2026-1884](https://nvd.nist.gov/vuln/detail/CVE-2026-1884)   | Zentao PMS   | [![Stars](https://camo.githubusercontent.com/50d1049dd2cf5f56478aff4b236987fa8c1bb4254bb09eabbd601b0008f431ba/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f65617379736f66742f7a656e74616f706d733f7374796c653d736f6369616c)](https://github.com/easysoft/zentaopms/stargazers)                                                       | SSRF                             | 5.1  |
+| [CVE-2025-13789](https://nvd.nist.gov/vuln/detail/CVE-2025-13789) | Zentao PMS   | [![Stars](https://camo.githubusercontent.com/50d1049dd2cf5f56478aff4b236987fa8c1bb4254bb09eabbd601b0008f431ba/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f65617379736f66742f7a656e74616f706d733f7374796c653d736f6369616c)](https://github.com/easysoft/zentaopms/stargazers)                                                       | SSRF                             | 5.3  |
+| [CVE-2025-13787](https://nvd.nist.gov/vuln/detail/CVE-2025-13787) | Zentao PMS   | [![Stars](https://camo.githubusercontent.com/50d1049dd2cf5f56478aff4b236987fa8c1bb4254bb09eabbd601b0008f431ba/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f65617379736f66742f7a656e74616f706d733f7374796c653d736f6369616c)](https://github.com/easysoft/zentaopms/stargazers)                                                       | Privilege Escalation             | 9.1  |
+| [CVE-2025-64428](https://nvd.nist.gov/vuln/detail/CVE-2025-64428) | Dataease     | [![Stars](https://camo.githubusercontent.com/722c4274a8b650d7968f4d17aa5a614aa18028fb861aac2d7602999a4faf02c3/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f64617461656173652f64617461656173653f7374796c653d736f6369616c)](https://github.com/dataease/dataease/stargazers)                                                          | JNDI Injection                   | 9.8  |
+| [CVE-2025-13246](https://nvd.nist.gov/vuln/detail/CVE-2025-13246) | Modulithshop | [![Stars](https://camo.githubusercontent.com/997ae8ab73f7605d8dcd5099881bcffe00c6bb80f75d04340ec000d0c8ed6dc5/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f73687375697368616e672f6d6f64756c69746873686f703f7374796c653d736f6369616c)](https://github.com/shsuishang/modulithshop/stargazers)                                        | SQL Injection                    | 6.3  |
+| [CVE-2025-64163](https://nvd.nist.gov/vuln/detail/CVE-2025-64163) | Dataease     | [![Stars](https://camo.githubusercontent.com/722c4274a8b650d7968f4d17aa5a614aa18028fb861aac2d7602999a4faf02c3/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f64617461656173652f64617461656173653f7374796c653d736f6369616c)](https://github.com/dataease/dataease/stargazers)                                                          | SSRF                             | 9.8  |
+| [CVE-2025-64164](https://nvd.nist.gov/vuln/detail/CVE-2025-64164) | Dataease     | [![Stars](https://camo.githubusercontent.com/722c4274a8b650d7968f4d17aa5a614aa18028fb861aac2d7602999a4faf02c3/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f64617461656173652f64617461656173653f7374796c653d736f6369616c)](https://github.com/dataease/dataease/stargazers)                                                          | JNDI Injection                   | 9.8  |
+| [CVE-2025-11581](https://nvd.nist.gov/vuln/detail/CVE-2025-11581) | PowerJob     | [![Stars](https://camo.githubusercontent.com/a7bb8b2369f131888ded7747c842fe15a6aba94024569e7c3452924fdd5efef5/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f506f7765724a6f622f506f7765724a6f623f7374796c653d736f6369616c)](https://github.com/PowerJob/PowerJob/stargazers)                                                          | Privilege Escalation             | 7.5  |
+| [CVE-2025-11580](https://nvd.nist.gov/vuln/detail/CVE-2025-11580) | PowerJob     | [![Stars](https://camo.githubusercontent.com/a7bb8b2369f131888ded7747c842fe15a6aba94024569e7c3452924fdd5efef5/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f506f7765724a6f622f506f7765724a6f623f7374796c653d736f6369616c)](https://github.com/PowerJob/PowerJob/stargazers)                                                          | Privilege Escalation             | 5.3  |
+| [CVE-2025-10771](https://nvd.nist.gov/vuln/detail/CVE-2025-10771) | Jimureport   | [![Stars](https://camo.githubusercontent.com/f2135d982c5c34d4f48cd9c2b5fafcefed7abcf0d86b775f364bbc2cfe1b9de8/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6a65656367626f6f742f4a696d755265706f72743f7374796c653d736f6369616c)](https://github.com/jeecgboot/JimuReport/stargazers)                                                 | Deserialization                  | 9.8  |
+| [CVE-2025-10770](https://nvd.nist.gov/vuln/detail/CVE-2025-10770) | Jimureport   | [![Stars](https://camo.githubusercontent.com/f2135d982c5c34d4f48cd9c2b5fafcefed7abcf0d86b775f364bbc2cfe1b9de8/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6a65656367626f6f742f4a696d755265706f72743f7374796c653d736f6369616c)](https://github.com/jeecgboot/JimuReport/stargazers)                                                 | Deserialization                  | 6.5  |
+| [CVE-2025-10769](https://nvd.nist.gov/vuln/detail/CVE-2025-10769) | H2o-3        | [![Stars](https://camo.githubusercontent.com/e011922d880816f7f5976db5731e5211a71cfb2f21819d4c0a414034848e1a6b/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f68326f61692f68326f2d333f7374796c653d736f6369616c)](https://github.com/h2oai/h2o-3/stargazers)                                                                            | Deserialization                  | 9.8  |
+| [CVE-2025-10768](https://nvd.nist.gov/vuln/detail/CVE-2025-10768) | H2o-3        | [![Stars](https://camo.githubusercontent.com/e011922d880816f7f5976db5731e5211a71cfb2f21819d4c0a414034848e1a6b/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f68326f61692f68326f2d333f7374796c653d736f6369616c)](https://github.com/h2oai/h2o-3/stargazers)                                                                            | Deserialization                  | 9.8  |
+| [CVE-2025-58045](https://nvd.nist.gov/vuln/detail/CVE-2025-58045) | Dataease     | [![Stars](https://camo.githubusercontent.com/722c4274a8b650d7968f4d17aa5a614aa18028fb861aac2d7602999a4faf02c3/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f64617461656173652f64617461656173653f7374796c653d736f6369616c)](https://github.com/dataease/dataease/stargazers)                                                          | JNDI Injection                   | 9.8  |
+| [CVE-2025-10423](https://nvd.nist.gov/vuln/detail/CVE-2025-10423) | Newbee-mall  | [![Stars](https://camo.githubusercontent.com/ff1cdf921ce622625ac14e78176a579e05d3b95616987d42bb7910374447d683/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6e65776265652d6c74642f6e65776265652d6d616c6c3f7374796c653d736f6369616c)](https://github.com/newbee-ltd/newbee-mall/stargazers)                                           | Guessable Captcha                | 3.7  |
+| [CVE-2025-10422](https://nvd.nist.gov/vuln/detail/CVE-2025-10422) | Newbee-mall  | [![Stars](https://camo.githubusercontent.com/ff1cdf921ce622625ac14e78176a579e05d3b95616987d42bb7910374447d683/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6e65776265652d6c74642f6e65776265652d6d616c6c3f7374796c653d736f6369616c)](https://github.com/newbee-ltd/newbee-mall/stargazers)                                           | Privilege Escalation             | 4.3  |
+| [CVE-2025-9835](https://nvd.nist.gov/vuln/detail/CVE-2025-9835)   | Mall         | [![Stars](https://camo.githubusercontent.com/95bd89ded24150006f8523a9eb89ae2f33c5b387289215d2edea6caed116317e/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6d6163726f7a68656e672f6d616c6c3f7374796c653d736f6369616c)](https://github.com/macrozheng/mall/stargazers)                                                                | Privilege Escalation             | 4.3  |
+| [CVE-2025-9737](https://nvd.nist.gov/vuln/detail/CVE-2025-9737)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9736](https://nvd.nist.gov/vuln/detail/CVE-2025-9736)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9735](https://nvd.nist.gov/vuln/detail/CVE-2025-9735)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9734](https://nvd.nist.gov/vuln/detail/CVE-2025-9734)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9719](https://nvd.nist.gov/vuln/detail/CVE-2025-9719)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9718](https://nvd.nist.gov/vuln/detail/CVE-2025-9718)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9717](https://nvd.nist.gov/vuln/detail/CVE-2025-9717)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9716](https://nvd.nist.gov/vuln/detail/CVE-2025-9716)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9715](https://nvd.nist.gov/vuln/detail/CVE-2025-9715)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9683](https://nvd.nist.gov/vuln/detail/CVE-2025-9683)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9682](https://nvd.nist.gov/vuln/detail/CVE-2025-9682)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9681](https://nvd.nist.gov/vuln/detail/CVE-2025-9681)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9680](https://nvd.nist.gov/vuln/detail/CVE-2025-9680)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9659](https://nvd.nist.gov/vuln/detail/CVE-2025-9659)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9658](https://nvd.nist.gov/vuln/detail/CVE-2025-9658)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9657](https://nvd.nist.gov/vuln/detail/CVE-2025-9657)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9655](https://nvd.nist.gov/vuln/detail/CVE-2025-9655)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9646](https://nvd.nist.gov/vuln/detail/CVE-2025-9646)   | O2oa         | [![Stars](https://camo.githubusercontent.com/4a4aa19e24bb1dc5d7bff2836cb5b428f5af86175f4c1ad0bc997a0764b73ff6/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6f326f612f6f326f613f7374796c653d736f6369616c)](https://github.com/o2oa/o2oa/stargazers)                                                                                  | XSS                              | 5.4  |
+| [CVE-2025-9602](https://nvd.nist.gov/vuln/detail/CVE-2025-9602)   | RockOA       | [![Stars](https://camo.githubusercontent.com/6cc93ef9cd8b80413c75342e87e33a7fd79e906bd7644bab2cefcaf911b9120a/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f7261696e726f636b612f78696e68753f7374796c653d736f6369616c)](https://github.com/rainrocka/xinhu/stargazers)                                                                | Database Backdoor                | 6.5  |
+| [CVE-2025-9514](https://nvd.nist.gov/vuln/detail/CVE-2025-9514)   | Mall         | [![Stars](https://camo.githubusercontent.com/95bd89ded24150006f8523a9eb89ae2f33c5b387289215d2edea6caed116317e/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6d6163726f7a68656e672f6d616c6c3f7374796c653d736f6369616c)](https://github.com/macrozheng/mall/stargazers)                                                                | Privilege Escalation             | 3.7  |
+| [CVE-2025-9264](https://nvd.nist.gov/vuln/detail/CVE-2025-9264)   | Xxl-job      | [![Stars](https://camo.githubusercontent.com/05bf9eb033f747f9951b01eddafe4a61c583276726e114674085c07f78855685/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f78757875656c692f78786c2d6a6f623f7374796c653d736f6369616c)](https://github.com/xuxueli/xxl-job/stargazers)                                                                | Privilege Escalation             | 5.4  |
+| [CVE-2025-9263](https://nvd.nist.gov/vuln/detail/CVE-2025-9263)   | Xxl-job      | [![Stars](https://camo.githubusercontent.com/05bf9eb033f747f9951b01eddafe4a61c583276726e114674085c07f78855685/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f78757875656c692f78786c2d6a6f623f7374796c653d736f6369616c)](https://github.com/xuxueli/xxl-job/stargazers)                                                                | Privilege Escalation             | 4.3  |
+| [CVE-2025-9241](https://nvd.nist.gov/vuln/detail/CVE-2025-9241)   | Eladmin      | [![Stars](https://camo.githubusercontent.com/b2e090a8a65aec1ee9764cc49a16f391fc88da8e91431a38523bab38a0fec006/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f656c756e657a2f656c61646d696e3f7374796c653d736f6369616c)](https://github.com/elunez/eladmin/stargazers)                                                                   | CSV/XLSX Injection               | 7.5  |
+| [CVE-2025-9240](https://nvd.nist.gov/vuln/detail/CVE-2025-9240)   | Eladmin      | [![Stars](https://camo.githubusercontent.com/b2e090a8a65aec1ee9764cc49a16f391fc88da8e91431a38523bab38a0fec006/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f656c756e657a2f656c61646d696e3f7374796c653d736f6369616c)](https://github.com/elunez/eladmin/stargazers)                                                                   | Sensitive Information Disclosure | 4.3  |
+| [CVE-2025-9239](https://nvd.nist.gov/vuln/detail/CVE-2025-9239)   | Eladmin      | [![Stars](https://camo.githubusercontent.com/b2e090a8a65aec1ee9764cc49a16f391fc88da8e91431a38523bab38a0fec006/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f656c756e657a2f656c61646d696e3f7374796c653d736f6369616c)](https://github.com/elunez/eladmin/stargazers)                                                                   | Hardcoded Credentials            | 3.7  |
+| [CVE-2025-8974](https://nvd.nist.gov/vuln/detail/CVE-2025-8974)   | Litemall     | [![Stars](https://camo.githubusercontent.com/2fd4395a3112a9d27352ddec8b08bfee102210c0e89829ec1c537ab31c3d8f4b/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6c696e6c696e6a6176612f6c6974656d616c6c3f7374796c653d736f6369616c)](https://github.com/linlinjava/litemall/stargazers)                                                    | Hardcoded Credentials            | 9.8  |
+| [CVE-2025-8852](https://nvd.nist.gov/vuln/detail/CVE-2025-8852)   | Wukong CRM   | [![Stars](https://camo.githubusercontent.com/15f6d26d262fed736063033d364dc85db29cb93cabe10b05dc75a5856e4a7bd8/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f57754b6f6e674f70656e536f757263652f57756b6f6e6743524d2d31312e302d4a4156413f7374796c653d736f6369616c)](https://github.com/WuKongOpenSource/WukongCRM-11.0-JAVA/stargazers) | Sensitive Information Disclosure | 4.3  |
+| [CVE-2025-8840](https://nvd.nist.gov/vuln/detail/CVE-2025-8840)   | JshERP       | [![Stars](https://camo.githubusercontent.com/64b8e8f60d78b319d880a5198bfa08bd25b7796faae26094ccb4c1be721dbf48/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6a697368656e676875612f6a73684552503f7374796c653d736f6369616c)](https://github.com/jishenghua/jshERP/stargazers)                                                          | Privilege Escalation             | 5.4  |
+| [CVE-2025-8839](https://nvd.nist.gov/vuln/detail/CVE-2025-8839)   | JshERP       | [![Stars](https://camo.githubusercontent.com/64b8e8f60d78b319d880a5198bfa08bd25b7796faae26094ccb4c1be721dbf48/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6a697368656e676875612f6a73684552503f7374796c653d736f6369616c)](https://github.com/jishenghua/jshERP/stargazers)                                                          | Privilege Escalation             | 8.8  |
+| [CVE-2025-8764](https://nvd.nist.gov/vuln/detail/CVE-2025-8764)   | Litemall     | [![Stars](https://camo.githubusercontent.com/2fd4395a3112a9d27352ddec8b08bfee102210c0e89829ec1c537ab31c3d8f4b/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6c696e6c696e6a6176612f6c6974656d616c6c3f7374796c653d736f6369616c)](https://github.com/linlinjava/litemall/stargazers)                                                    | XSS                              | 5.4  |
+| [CVE-2025-8753](https://nvd.nist.gov/vuln/detail/CVE-2025-8753)   | Litemall     | [![Stars](https://camo.githubusercontent.com/2fd4395a3112a9d27352ddec8b08bfee102210c0e89829ec1c537ab31c3d8f4b/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f6c696e6c696e6a6176612f6c6974656d616c6c3f7374796c653d736f6369616c)](https://github.com/linlinjava/litemall/stargazers)                                                    | Arbitrary File Deletion          | 5.4  |
+| [CVE-2025-8708](https://nvd.nist.gov/vuln/detail/CVE-2025-8708)   | White-Jotter | [![Stars](https://camo.githubusercontent.com/202a13e058bf10b340a1182b4c02028ee92ca9f3db2d193b2fa949370bf52cf9/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f73746172732f416e7461626f742f57686974652d4a6f747465723f7374796c653d736f6369616c)](https://github.com/Antabot/White-Jotter/stargazers)                                                 | Deserialization                  | 7.5  |
+
+[View the full CVE list](/lintsinghua/DeepAudit/blob/v3.0.0/CVEList.md)
+
+> The vulnerabilities above were discovered with DeepAudit by DeepAudit team members [@lintsinghua](https://github.com/lintsinghua) and [@ez-lbz](https://github.com/ez-lbz).
+
+> If you discover vulnerabilities using DeepAudit, you are welcome to leave feedback in [Issues](https://github.com/lintsinghua/DeepAudit/issues/135). Your contributions will greatly enrich this vulnerability list.
+
+* * *
+
+## Overview
+
+
+
+**DeepAudit** is a next-generation code security auditing platform built on a **Multi-Agent collaborative architecture**. It is not just a static scanner. Instead, it simulates the reasoning model of security experts through autonomous collaboration among multiple intelligent agents (**Orchestrator**, **Recon**, **Analysis**, **Verification**) to achieve deep code understanding, vulnerability discovery, and **automated sandboxed PoC verification**.
+
+We are committed to solving three major pain points of traditional SAST tools:
+
+*   **High false-positive rates**: lack of semantic understanding leads to large amounts of noisy findings and wasted review effort
+*   **Business-logic blind spots**: inability to understand cross-file calls and complex logic flows
+*   **Lack of verification**: no way to determine whether a vulnerability is actually exploitable
+
+Users only need to import a project, and DeepAudit automatically starts the workflow: identify the technology stack, analyze potential risks, generate exploit scripts, verify them in a sandbox, and then produce a professional audit report.
+
+> **Core philosophy**: Let AI attack like a hacker and defend like an expert.
+
+## Why Choose DeepAudit?
+
+
+
+| Traditional Audit Pain Points                                                                                               | DeepAudit Solutions                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Low manual audit efficiency**   Cannot keep up with CI/CD iteration speed and slows down releases                         | **Multi-Agent autonomous auditing**   AI automatically orchestrates auditing strategies and runs them around the clock         |
+| **Too many false positives**   Lack of semantic understanding means a lot of time is wasted cleaning noisy findings         | **RAG knowledge enhancement**   Combines code semantics with project context to significantly reduce false positives           |
+| **Data privacy concerns**   Worried about core source code leaking to cloud AI services and failing compliance requirements | **Ollama local deployment support**   Data stays inside your environment and supports local models such as Llama3 and DeepSeek |
+| **Cannot confirm real exploitability**   Too many findings in outsourced projects and no clear way to know which are real   | **Sandboxed PoC verification**   Automatically generates and runs attack scripts to confirm real impact                        |
+
+ 
+
+* * *
+
+## System Architecture
+
+
+
+### Architecture Diagram
+
+
+
+DeepAudit uses a microservice architecture driven by a Multi-Agent engine at its core.
+
+[![DeepAudit Architecture Diagram](/lintsinghua/DeepAudit/raw/v3.0.0/frontend/public/images/README-show/架构图.png)](/lintsinghua/DeepAudit/blob/v3.0.0/frontend/public/images/README-show/架构图.png) 
+
+### Audit Workflow
+
+
+
+| Step | Phase                       | Responsible Agent      | Main Actions                                                                                                         |
+| ---- | --------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1    | **Strategy Planning**       | **Orchestrator**       | Receives the audit task, analyzes the project type, creates an audit plan, and dispatches tasks to sub-agents        |
+| 2    | **Information Gathering**   | **Recon Agent**        | Scans the project structure, identifies frameworks, libraries, and APIs, and extracts entry points                   |
+| 3    | **Vulnerability Discovery** | **Analysis Agent**     | Combines RAG knowledge and AST analysis to deeply inspect the code and find potential vulnerabilities                |
+| 4    | **PoC Verification**        | **Verification Agent** | **(Critical)** Writes PoC scripts and executes them in a Docker sandbox, with self-correction and retries on failure |
+| 5    | **Report Generation**       | **Orchestrator**       | Aggregates all findings, removes false positives disproven by verification, and generates the final report           |
+
+### Project Structure
+
+
+
+```
+DeepAudit/
+├── backend/                        # Python FastAPI backend
+│   ├── app/
+│   │   ├── agents/                 # Multi-Agent core logic
+│   │   │   ├── orchestrator.py     # Command center: task orchestration
+│   │   │   ├── recon.py            # Reconnaissance: asset identification
+│   │   │   ├── analysis.py         # Analyst: vulnerability discovery
+│   │   │   └── verification.py     # Verifier: sandbox PoC
+│   │   ├── core/                   # Core configuration and sandbox interfaces
+│   │   ├── models/                 # Database models
+│   │   └── services/               # RAG and LLM service wrappers
+│   └── tests/                      # Unit tests
+├── frontend/                       # React + TypeScript frontend
+│   └── src/
+│       ├── components/             # UI component library
+│       ├── pages/                  # Page routes
+│       └── stores/                 # Zustand state management
+├── docker/                         # Docker deployment configuration
+│   ├── sandbox/                    # Secure sandbox image build
+│   └── postgres/                   # Database initialization
+└── docs/                           # Detailed documentation
+```
+
+* * *
+
+## Quick Start
+
+
+
+### Option 1: One-Line Deployment (Recommended)
+
+
+
+Use the prebuilt Docker images. You do not need to clone the repository:
+
+Before the first launch, export `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the shell running Compose. Use an unused email address and a unique password of at least 12 characters and at most 72 UTF-8 bytes. Also set these variables when upgrading an instance whose only administrator still uses the old demo password.
+
+For a new deployment, generate `SECRET_KEY` once with `openssl rand -hex 32`, store it securely, and pass the same value to Compose on every start. When upgrading, preserve the existing strong key. Replacing it invalidates sessions and requires reconfiguring credentials encrypted with the old key.
+
+curl -fsSL https://raw.githubusercontent.com/lintsinghua/DeepAudit/v3.0.0/docker-compose.prod.yml | docker compose -f - up -d
+
+## China-Accelerated Deployment
+
+
+
+Use the Nanjing University mirror site to accelerate pulling Docker images by replacing `ghcr.io` with `ghcr.nju.edu.cn`:
+
+# China-accelerated version using the Nanjing University GHCR mirror
+curl -fsSL https://raw.githubusercontent.com/lintsinghua/DeepAudit/v3.0.0/docker-compose.prod.cn.yml | docker compose -f - up -d
+
+Manually pull images if needed (click to expand)
+
+# Frontend image
+docker pull ghcr.nju.edu.cn/lintsinghua/deepaudit-frontend:latest
+
+# Backend image
+docker pull ghcr.nju.edu.cn/lintsinghua/deepaudit-backend:latest
+
+# Sandbox image
+docker pull ghcr.nju.edu.cn/lintsinghua/deepaudit-sandbox:latest
+
+> Mirror support is provided by the [Nanjing University Open Source Mirror Station](https://mirrors.nju.edu.cn/).
+
+Configure Docker registry mirrors (optional, for even faster image pulling) (click to expand)
+
+If image pulling is still slow, you can configure Docker registry mirrors by editing the Docker daemon configuration.
+
+**Linux / macOS**: edit `/etc/docker/daemon.json`
+
+**Windows**: right-click the Docker Desktop tray icon -> `Settings` -> `Docker Engine`
+
+{
+  "registry-mirrors": [
+```
+"https://docker.1ms.run",
+"https://dockerproxy.com",
+"https://hub.rat.dev"
+```
+  ]
+}
+
+Restart Docker after saving:
+
+# Linux
+sudo systemctl restart docker
+
+# macOS / Windows
+# Restart Docker Desktop
+
+> **Started successfully?** Open [http://localhost:3000](http://localhost:3000) to begin.
+
+* * *
+
+### Option 2: Clone and Deploy
+
+
+
+Suitable if you need custom configuration or want to develop on top of the project:
+
+# 1. Clone the project
+git clone https://github.com/lintsinghua/DeepAudit.git && cd DeepAudit
+
+# 2. Configure environment variables
+cp backend/env.example backend/.env
+# Set SECRET_KEY, the bootstrap administrator credentials and the LLM API key in backend/.env
+
+# 3. Start everything
+docker compose up -d
+
+> The first startup will automatically build the sandbox image and may take a few minutes.
+
+* * *
+
+## Source Development Guide
+
+
+
+Suitable for developers doing secondary development and debugging.
+
+### Requirements
+
+
+
+*   Python 3.11+
+*   Node.js 20+
+*   PostgreSQL 15+
+*   Docker (for the sandbox)
+
+### 1\. Start the database manually
+
+
+
+docker compose up -d redis db adminer
+
+### 2\. Start the backend
+
+
+
+cd backend
+# Configure environment variables
+cp env.example .env
+# Set SECRET_KEY and the bootstrap administrator credentials in .env
+
+# Use uv to manage the environment (recommended)
+uv sync
+source .venv/bin/activate
+
+# Start the API service
+alembic upgrade head
+uvicorn app.main:app --reload
+
+### 3\. Start the frontend
+
+
+
+cd frontend
+# Configure environment variables
+cp .env.example .env
+
+pnpm install
+pnpm dev
+
+### 4\. Sandbox environment
+
+
+
+In development mode, you need to pull the sandbox image locally:
+
+# Standard pull
+docker pull ghcr.io/lintsinghua/deepaudit-sandbox:latest
+
+# China-accelerated pull (Nanjing University mirror)
+docker pull ghcr.nju.edu.cn/lintsinghua/deepaudit-sandbox:latest
+
+* * *
+
+## Multi-Agent Intelligent Audit
+
+
+
+### Supported Vulnerability Types
+
+
+
+Vulnerability Type
+
+Description
+
+`sql_injection`
+
+SQL injection
+
+`xss`
+
+Cross-site scripting
+
+`command_injection`
+
+Command injection
+
+`path_traversal`
+
+Path traversal
+
+`ssrf`
+
+Server-side request forgery
+
+`xxe`
+
+XML external entity injection
+
+Vulnerability Type
+
+Description
+
+`insecure_deserialization`
+
+Insecure deserialization
+
+`hardcoded_secret`
+
+Hardcoded secrets
+
+`weak_crypto`
+
+Weak cryptography
+
+`authentication_bypass`
+
+Authentication bypass
+
+`authorization_bypass`
+
+Authorization bypass
+
+`idor`
+
+Insecure direct object reference
+
+> For detailed documentation, see **[Agent Audit Guide](/lintsinghua/DeepAudit/blob/v3.0.0/docs/AGENT_AUDIT.md)**.
+
+* * *
+
+## Supported LLM Platforms
+
+
+
+### International Platforms
+
+
+
+OpenAI GPT-4o / GPT-4  
+ Claude 3.5 Sonnet / Opus  
+ Google Gemini Pro  
+ DeepSeek V3 
+
+### China Platforms
+
+
+
+Tongyi Qwen  
+ Zhipu GLM-4  
+ Moonshot Kimi  
+ Wenxin Yiyan / MiniMax / Doubao 
+
+### Local Deployment
+
+
+
+**Ollama**  
+ Llama3 / Qwen2.5 / CodeLlama  
+ DeepSeek-Coder / Codestral  
+ *Your code stays on-premises* 
+
+Supports API relay/proxy endpoints to address network access issues. See [LLM Platform Support](/lintsinghua/DeepAudit/blob/v3.0.0/docs/LLM_PROVIDERS.md) for details.
+
+* * *
+
+## Feature Matrix
+
+
+
+| Feature                         | Description                                                                 | Mode    |
+| ------------------------------- | --------------------------------------------------------------------------- | ------- |
+| **Agent deep audit**            | Multi-Agent collaboration with autonomous audit strategy orchestration      | Agent   |
+| **RAG knowledge enhancement**   | Code semantic understanding with CWE/CVE knowledge-base retrieval           | Agent   |
+| **Sandbox PoC verification**    | Docker-isolated execution to verify exploitability                          | Agent   |
+| **Project management**          | GitHub/GitLab/Gitea import, ZIP upload, 10+ language support                | General |
+| **Instant analysis**            | Analyze code snippets in seconds by pasting them directly                   | General |
+| **Five-dimensional inspection** | Bug / Security / Performance / Style / Maintainability                      | General |
+| **What-Why-How**                | Precise issue location, root-cause explanation, and remediation suggestions | General |
+| **Audit rules**                 | Built-in OWASP Top 10 with support for custom rule sets                     | General |
+| **Prompt templates**            | Visual management with bilingual support                                    | General |
+| **Report export**               | One-click export to PDF / Markdown / JSON                                   | General |
+| **Runtime configuration**       | Configure LLM settings in the browser without restarting services           | General |
+
+## Roadmap
+
+
+
+We are continuing to evolve the platform with support for more languages and stronger agent capabilities.
+
+*   Basic static analysis with Semgrep integration
+*   RAG knowledge base and Docker security sandbox support
+*   **Multi-Agent collaborative architecture** (current)
+*   Support more realistic simulated service environments for more realistic vulnerability verification workflows
+*   Upgrade the sandbox integration from `function_call` to a stable MCP service
+*   **Auto-Fix**: allow agents to directly submit PRs to fix vulnerabilities
+*   **Incremental PR audit**: continuously track PR changes, intelligently analyze vulnerabilities, and integrate with CI/CD pipelines
+*   **Optimize RAG**: support custom knowledge bases
+
+* * *
+
+## Contributing & Community
+
+
+
+### Contributing Guide
+
+
+
+We warmly welcome contributions of all kinds, whether that means filing issues, opening PRs, or improving documentation. Please refer to [CONTRIBUTING.md](/lintsinghua/DeepAudit/blob/v3.0.0/CONTRIBUTING.md) for details.
+
+### Contact the Author
+
+
+
+**You are welcome to reach out for technical discussions, feature suggestions, or collaboration opportunities.** For platform customization, code auditing services, technical consulting, or business collaboration, please contact by email.
+
+| Contact    |                                                     |
+| ---------- | --------------------------------------------------- |
+| **Email**  | **[lintsinghua@qq.com](mailto:lintsinghua@qq.com)** |
+| **GitHub** | [@lintsinghua](https://github.com/lintsinghua)      |
+
+ 
+
+## License
+
+
+
+This project is open-source under the [AGPL-3.0 License](/lintsinghua/DeepAudit/blob/v3.0.0/LICENSE).
+
+## Project Popularity
+
+
+
+[![Star History Chart](/lintsinghua/DeepAudit/raw/v3.0.0/docs/images/star-history-light.svg)](https://star-history.com/#lintsinghua/DeepAudit&Date)
+
+* * *
+
+**Made with ❤️ by [lintsinghua](https://github.com/lintsinghua)** 
+
+* * *
+
+## Acknowledgements
+
+
+
+Thanks to the following open-source projects for their support: [FastAPI](https://fastapi.tiangolo.com/) / [LangChain](https://langchain.com/) / [LangGraph](https://langchain-ai.github.io/langgraph/) / [ChromaDB](https://www.trychroma.com/) / [LiteLLM](https://litellm.ai/) / [Tree-sitter](https://tree-sitter.github.io/) / [Kunlun-M](https://github.com/LoRexxar/Kunlun-M) / [Strix](https://github.com/usestrix/strix) / [React](https://react.dev/) / [Vite](https://vitejs.dev/) / [Radix UI](https://www.radix-ui.com/) / [TailwindCSS](https://tailwindcss.com/) / [shadcn/ui](https://ui.shadcn.com/)
+
+* * *
+
+## Important Security Notice
+
+
+
+### Legal Compliance Statement
+
+
+
+1.  **Any unauthorized vulnerability testing, penetration testing, or security assessment is strictly prohibited**
+2.  This project is intended only for cybersecurity research, teaching, and learning
+3.  It is strictly prohibited to use this project for illegal purposes or for unauthorized security testing
+
+### Vulnerability Reporting Responsibility
+
+
+
+1.  If you discover any security vulnerability, please report it through legitimate channels in a timely manner
+2.  It is strictly prohibited to use discovered vulnerabilities for illegal activities
+3.  Comply with cybersecurity laws and regulations and help maintain a secure cyberspace
+
+### Usage Restrictions
+
+
+
+*   Only use this project in authorized environments for education and research
+*   Do not use it for security testing against unauthorized systems
+*   Users are solely responsible for their own actions
+
+### Disclaimer
+
+
+
+The author is not responsible for any direct or indirect losses caused by the use of this project. Users bear full legal responsibility for their own actions.
+
+* * *
+
+## Detailed Security Policy
+
+
+
+For detailed information about installation policies, disclaimers, code privacy, API usage security, and vulnerability reporting, please refer to [DISCLAIMER.md](/lintsinghua/DeepAudit/blob/v3.0.0/DISCLAIMER.md) and [SECURITY.md](/lintsinghua/DeepAudit/blob/v3.0.0/SECURITY.md).
+
+### Quick Reference
+
+
+
+*   **Code privacy warning**: your code will be sent to the servers of the selected LLM provider
+*   **Sensitive code handling**: use local models when processing sensitive code
+*   **Compliance requirements**: follow data protection and privacy laws
+*   **Vulnerability reporting**: report security issues through legitimate channels

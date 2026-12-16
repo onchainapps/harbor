@@ -24,6 +24,7 @@ import { pickGate } from "./recipe.ts";
 import { reviewPending } from "./review.ts";
 import { syncRepo } from "./sync.ts";
 import { readLedger, summarise } from "./ledger.ts";
+import { parseAgentRoute, pushAgentRoute, type AgentRoute } from "./agent.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -80,6 +81,7 @@ export async function goalStep(opts: {
   recipe?: string;
   dryRun?: boolean;
   maxRuns?: number;
+  route?: AgentRoute;
   log?: (line: string) => void;
 }): Promise<{ status: "done" | "stopped"; reason: string; message: string; runs: number }> {
   const { pursue } = await import("./pursue.ts");
@@ -90,7 +92,7 @@ async function main(): Promise<number> {
   const argv = Bun.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.error(
-      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--goal] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]",
+      "usage: bun workflow/src/watch.ts --repo DIR [--profile NAME] [--agent-model M] [--agent-provider P] [--recipe NAME] [--interval 900] [--cycles N] [--once] [--dry-run] [--no-merge] [--goal] [--max-failures 3] [--max-cost-usd N] [--policy reviewed|gated] [--review-pending] [--max-reviews N] [--no-sync]",
     );
     return 2;
   }
@@ -101,6 +103,7 @@ async function main(): Promise<number> {
   }
   const repo = resolve(repoArg);
   const profile = (arg(argv, "--profile") ?? process.env.HERMES_PROFILE ?? "").trim() || "default";
+  const route = parseAgentRoute(argv);
   // No --recipe? Use the repo's primary gate. A watch loop with no gate is a merge button on a timer.
   const recipe = arg(argv, "--recipe") ?? (await pickGate(repo)) ?? "";
   const agentOverride = arg(argv, "--agent") ?? "";
@@ -213,7 +216,7 @@ async function main(): Promise<number> {
 
     // 2a0. Review the backlog first, so the drain has verdicts to act on.
     if (reviewPendingFlag && !dry) {
-      const batch = await reviewPending({ repo, profile, agentCmd: agentOverride || undefined, max: maxReviews });
+      const batch = await reviewPending({ repo, profile, agentCmd: agentOverride || undefined, route, max: maxReviews });
       for (const b of batch) {
         if (b.review) logLine(`cycle ${cycles} · review ${b.branch}: ${b.review.verdict} (${b.review.ms}ms)`);
       }
@@ -240,6 +243,7 @@ async function main(): Promise<number> {
         recipe: recipe || undefined,
         dryRun: dry,
         maxRuns: 1,
+        route,
         log: (l) => logLine(`cycle ${cycles} · ${l}`),
       });
       logLine(`cycle ${cycles} · goal ${res.status} (${res.reason}) · ${res.message}`);
@@ -280,6 +284,7 @@ async function main(): Promise<number> {
     const runArgs = ["bun", join(HERE, "run.ts"), "--repo", repo, "--slice", slicePath, "--profile", profile];
     if (recipe) runArgs.push("--recipe", recipe);
     if (agentOverride) runArgs.push("--agent", agentOverride);
+    pushAgentRoute(runArgs, route);
     if (dry) runArgs.push("--dry-run");
     const runCode = await sh(runArgs);
 
