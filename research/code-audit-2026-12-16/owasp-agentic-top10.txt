@@ -1,0 +1,48 @@
+URL: https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
+HTTP: 200
+FETCHED: 2026-12-16T17:33:42.068062Z
+TITLE: OWASP Top 10 for Agentic Applications for 2026 - OWASP Gen AI Security Project
+
+*   GEN AI SECURITY
+*   resources
+
+*   Whitepapers/Guides
+
+## OWASP Top 10 for Agentic Applications for 2026
+
+*   December 9, 2025
+
+## About
+
+The OWASP Top 10 for Agentic Applications 2026 is a globally peer-reviewed framework that identifies the most critical security risks facing autonomous and agentic AI systems. Developed through extensive collaboration with more than 100 industry experts, researchers, and practitioners, the list provides practical, actionable guidance to help organizations secure AI agents that plan, act, and make decisions across complex workflows. By distilling a broad ecosystem of OWASP GenAI Security guidance into an accessible, operational format, the Top 10 equips builders, defenders, and decision-makers with a clear starting point for reducing agentic AI risks and supporting safe, trustworthy deployments.
+
+![](https://genai.owasp.org/wp-content/uploads/2025/12/OWASP-Top-10-for-Agentic-Applications-2026-12.6-Cover.jpg)
+
+[Download](https://genai.owasp.org/download/52117/?tmstv=1765059207) 
+
+## Additional Resources
+
+![](https://genai.owasp.org/wp-content/uploads/2026/12/GenAi-Data-Security-Best-Practices-v2-Part-4-Cover-232x300.jpg) 
+
+*   December 11, 2026
+*   [Resources](https://genai.owasp.org/category/resources/)
+
+[## GenAI Data Security Best Practices v2.0 – Part 4](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-0-part-4/)
+
+ 
+
+![](https://genai.owasp.org/wp-content/uploads/2026/11/genai-data-security-best-practices-v2-part3-232x300.jpg) 
+
+*   November 24, 2026
+*   [Resources](https://genai.owasp.org/category/resources/)
+
+[## GenAI Data Security Best Practices v2 Part 3](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part-3/)
+
+ 
+
+![](https://genai.owasp.org/wp-content/uploads/2026/11/genai-data-security-best-practices-v2-part2-232x300.jpg) 
+
+*   November 16, 2026
+*   [Resources](https://genai.owasp.org/category/resources/)
+
+[## GenAI Data Security Best Practices v2 – Part2](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/)

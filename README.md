@@ -49,7 +49,7 @@ harbor init --repo <path> [--name slug] # write a recipe for a repo you have nev
 harbor doctor --repo <path> [--json]   # 0 armed · 1 not armed · 2 usage
 harbor intake [--json] [--pick N]      # 0 something eligible · 1 nothing eligible
 harbor slices [--repo <path>] [--json] # per-repo queue at <repo>/tasks/
-harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--dry-run] [--review|--no-review]
+harbor run --repo <path> --slice <file> [--recipe N] [--profile AGENT] [--agent-model M] [--agent-provider P] [--dry-run] [--review|--no-review]
                                        # 0 gated · 1 stopped
 harbor ledger [report]                 # cost per accepted change
 harbor salvage --repo <tree>            # dirty tree → wip/* branch + patch (never deleted)
@@ -251,7 +251,9 @@ machine, one is your neighbour.
 **Security is part of the review.** The reviewer's rubric judges, as criterion 4, what the caller controls at each
 changed entry point and whether the code checks it — injection, traversal, deserialisation, authN/authZ, resource
 bounds, time/ordering, secrets. A check that exists only in a comment does not count. The method behind it is the
-`security/code-audit` skill; the evidence base is `research/code-audit-2026-12-07/`.
+`security/code-audit` skill; the evidence base is `research/code-audit-2026-12-07/` (method) and
+`research/code-audit-2026-12-16/` (how agent-audit pipelines actually run). Copy
+`skills/security/code-audit/recipe.example.json` into a target repo — do not add it to `workflow/recipes/`.
 
 **One repo may have several gates.** Shortest name = fastest = what the loop runs (`my-repo`); longer names are
 pre-merge or nightly (`my-repo-bundle`). `doctor` resolves by name length.

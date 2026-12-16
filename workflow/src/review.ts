@@ -21,6 +21,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { hermesOneshot, parseAgentRoute, type AgentRoute } from "./agent.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -119,6 +120,8 @@ export async function runReview(opts: {
   sliceText?: string;
   agentCmd?: string;
   profile?: string;
+  /** Per-run Hermes -m / --provider overlay. Profile stays identity (issue #32). */
+  route?: AgentRoute;
   json?: boolean;
   /** Replace the default rubric+diff prompt. Used by the tests-first peer review, which judges tests. */
   customPrompt?: string;
@@ -161,7 +164,7 @@ export async function runReview(opts: {
 
   const cmd = opts.agentCmd
     ? ["bash", "-lc", opts.agentCmd]
-    : ["hermes", "-z", prompt, ...(opts.profile ? ["-p", opts.profile] : [])];
+    : hermesOneshot(prompt, { profile: opts.profile, route: opts.route });
 
   const proc = Bun.spawn(cmd, {
     cwd: opts.repo,
@@ -254,6 +257,7 @@ export async function reviewPending(opts: {
   trunk?: string;
   profile?: string;
   agentCmd?: string;
+  route?: AgentRoute;
   max?: number;
   sliceDir?: string;
 }): Promise<{ branch: string; review?: Review; skipped?: string }[]> {
@@ -275,6 +279,7 @@ export async function reviewPending(opts: {
         sliceText,
         profile: opts.profile,
         agentCmd: opts.agentCmd,
+        route: opts.route,
       }),
     });
   }
@@ -292,7 +297,7 @@ if (import.meta.main) {
   const repo = arg("--repo");
   const head = arg("--head");
   if (!repo || !head) {
-    console.error("usage: review.ts --repo DIR --head BRANCH [--base main] [--slice FILE] [--profile NAME] [--agent CMD] [--json]");
+    console.error("usage: review.ts --repo DIR --head BRANCH [--base main] [--slice FILE] [--profile NAME] [--agent-model M] [--agent-provider P] [--agent CMD] [--json]");
     process.exit(2);
   }
   const sliceFile = arg("--slice");
@@ -303,6 +308,7 @@ if (import.meta.main) {
     sliceText: sliceFile ? await Bun.file(sliceFile).text() : undefined,
     agentCmd: arg("--agent"),
     profile: arg("--profile"),
+    route: parseAgentRoute(argv),
     json: argv.includes("--json"),
   });
 

@@ -1,0 +1,146 @@
+URL: https://www.hackerone.com/product/code-security-audit
+HTTP: 200
+FETCHED: 2026-12-16T17:26:32.871239Z
+TITLE: Code Security Audit | HackerOne
+
+[Skip to main content](#main-content)
+
+H1 Code Security Audit
+
+# Secure your codebase with advanced cyber AI
+
+Catch vulnerabilities that build quietly over years of releases, and the ones AI-assisted development introduces faster than reviews can catch.
+
+[Speak with a Security Expert](#csa-form)
+
+[Get the Solution Brief](https://cdn.pathfactory.com/assets/11231/contents/1206962/ceb96584-9f91-4257-b4d8-d5c3062c2fea.pdf)
+
+ ![](https://embed-ssl.wistia.com/deliveries/654dd5b469fcfc941609d854027a1e7d14c8475a.jpg) 
+
+[Key Benefits](#csa-key-benefits)
+
+[How it Works](#csa-how-it-works)
+
+[Resources](#csa-resources)
+
+Key Benefits
+
+## AI agents that understand your code in context
+
+H1 Code Security Audit reads your codebase: every service, the paths between them, the code nobody has opened since it shipped, and the AI-generated code that shipped without a full review. Some flaws stay invisible for years, like a pull request that shifts an auth boundary and passes review because, on its own, it should; others ship in hours, buried in AI-generated code no one had time to fully check. Our agents are built to catch both, tracing findings to their root cause so you know what to act on. H1 Code Security Audit is also available to eligible customers with advanced cyber AI, such as Anthropic’s Claude Mythos and OpenAI’s GPT cyber models, for deeper reasoning across your codebase.
+
+### Find flaws your pipeline missed
+
+Find the flaws hiding behind years of iteration and drift. Agents reason across service boundaries, years of release history, and team turnover, not just file by file, finding what even highly disciplined security checks miss.
+
+### Keep pace with AI-speed code
+
+AI-assisted development ships code, and potential flaws, faster than any review cycle was built to handle. Audit new code while a fix is still cheap, review legacy code before someone else does, and produce evidence for NIST, FS-ISAC, and PCI DSS.
+
+### Deliver a fix, not just the findings
+
+Every finding arrives with the file, the function, the call path that makes it reachable, the surrounding context, and a clear explanation of why it warrants action. Add [H1 Remediation](https://www.hackerone.com/product/h1-remediation) to turn findings into developer-ready fix plans delivered to their current tools.
+
+Image
+
+![Csa scoping & setup](/sites/default/files/styles/max_700x700/public/2025-02/1_0.png.webp?itok=nK4jHYTT) 
+
+How it Works
+
+## Scoping and setup
+
+Secure integration with GitHub, GitLab, Azure DevOps, and Bitbucket SaaS and on-premise editions. HackerOne maps how services interact and reviews context across the multi-codebase estate.
+
+Image
+
+![Code Agentic analysis](/sites/default/files/styles/max_700x700/public/2026-09/h1-code-Agentic-analysis.png.webp?itok=xLHPiLHT) 
+
+## Agentic analysis
+
+Agents review the system, map the attack surface, trace vulnerabilities through the paths that make them reachable, detect secrets and configuration drift, and return a prioritized report in hours.
+
+Image
+
+![Code Deep reasoning](/sites/default/files/styles/max_700x700/public/2026-09/h1-code-security-Deep-reasoning.png.webp?itok=aoGiGl4Q) 
+
+## Deep reasoning, not just scanning
+
+Autonomous coverage includes software composition analysis (SCA), static application security testing (SAST), infrastructure as code (IaC) scanning, and secrets detection. Agents then reason across those results, and where advanced cyber AI models are available, go deeper to find the flaws that only appear when services interact.
+
+Image
+
+![code Reporting and fix verification](/sites/default/files/styles/max_700x700/public/2026-09/h1-code-security-Reporting-and-fix-verification.png.webp?itok=kJy4eDwm) 
+
+## Reporting and fix verification
+
+You receive a report covering each identified vulnerability, its root cause in source, and its priority. Fix guidance is written so developers and their AI coding assistants can act on it directly. Run follow-up agentic scans to confirm the fix holds.
+
+[Image
+
+![Hai](/sites/default/files/styles/max_500x500/public/2025-05/Hai-orb-with-logo.png.webp?itok=tv8yLJzA) 
+
+Hai
+
+Hai, HackerOne's agentic AI orchestrator, runs across every stage of the platform.
+
+It routes findings from H1 Code Security Audit to the team that owns the affected system, links related findings so engineering gets one ticket instead of three, and carries confirmed exploit patterns back into code review criteria.
+
+Learn more about Hai](/platform/hai) 
+
+ 
+
+![Remediation resources background](/sites/default/files/styles/max_800x800/public/2026-07/Additional-Resources-Background.png.webp?itok=X1iwhLdv) 
+
+### [For executives and auditors](https://www.hackerone.com/sites/default/files/2026-09/H1-Code-Security-Audit.pdf)
+
+See the report your auditors, customers, and stakeholders will read.
+
+[See sample report](https://www.hackerone.com/sites/default/files/2026-09/H1-Code-Security-Audit.pdf) 
+
+### [For software architects and developers](https://github.com/bulwark-security/bulwark/pull/1)
+
+Findings arrive when they prove worthy of remediation attention, with context and observed constraints taken into account.
+
+[See a sample in Github](https://github.com/bulwark-security/bulwark/pull/1) 
+
+H1 Code Security Audit
+
+## Additional resources
+
+[Image
+
+![CSA Cover](/sites/default/files/styles/max_500x500/public/2026-09/CSA_CoverThumb2-%281%29.png.webp?itok=5YFyBIxn) 
+
+Get the H1 Code Security Audit Solution Brief
+
+Read the brief](https://cdn.pathfactory.com/assets/11231/contents/1206962/ceb96584-9f91-4257-b4d8-d5c3062c2fea.pdf)
+
+ 
+
+[Image
+
+![Enterprise building on digital background](/sites/default/files/styles/max_500x500/public/2026-08/BlogCTEM-for-Enterprise-Scaling-Continuous-Exposure-Management-Across-Complex-Environments.png.webp?itok=HeyiXwfh) 
+
+CTEM for Enterprise: Scaling Continuous Exposure Management Across Complex Environments
+
+Read the Blog](https://www.hackerone.com/blog/ctem-for-enterprise-scaling-continuous-exposure-management)
+
+ 
+
+[Image
+
+![Rent, Wrap, Own Cover Image](/sites/default/files/styles/max_500x500/public/2026-09/RentWrapOwnCoverThumbnail746x496.png.webp?itok=uxKQ7YzJ) 
+
+Rent, Wrap, Own: Rethinking Build vs Buy in AI Security
+
+Read the Whitepaper](https://www.hackerone.com/resources/pf/col/home/rent-wrap-or-own?pflpid=62888&pfsid=D6FVvZWbt9)
+
+ 
+
+Next step
+
+## See what the frontier of code security detection is capable of finding
+
+Tell us which systems and codebases you want our agents to investigate. We will scope from there.
+
+ ![](https://embed-ssl.wistia.com/deliveries/654dd5b469fcfc941609d854027a1e7d14c8475a.jpg)

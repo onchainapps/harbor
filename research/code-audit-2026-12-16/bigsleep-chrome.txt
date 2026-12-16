@@ -1,0 +1,60 @@
+URL: https://daily.dev/posts/google-says-ai-helped-chrome-fix-1-072-security-bugs-in-two-releases-6fajgqknw
+HTTP: 200
+FETCHED: 2026-12-16T17:26:32.133575Z
+TITLE: Google says AI helped Chrome fix 1,072 security bugs in...
+
+[BleepingComputer](https://daily.dev/sources/bleepingcomputer)
+
+[Read post](https://api.daily.dev/r/6FAJgqkNw)
+
+# [Google says AI helped Chrome fix 1,072 security bugs in two releases](https://api.daily.dev/r/6FAJgqkNw "Go to post")
+
+Google reports that AI-assisted tooling helped Chrome 149 and 150 fix 1,072 security bugs across two releases — more than the previous 23 milestones combined. The company now uses LLMs throughout the entire vulnerability lifecycle: discovery, triage, severity rating, patch generation, and testing. Key systems include a Gemini-powered agent harness and Big Sleep (developed with DeepMind and Project Zero), which found a 13-year-old sandbox escape bug. Automated triage is saving hundreds of developer hours monthly, and in May alone the systems blocked over 20 vulnerabilities from reaching production. To close the patch gap between fix and delivery, Google is also moving to a two-week release cycle with weekly security updates, piloting twice-weekly security releases, and developing dynamic patching so Chrome can update without a browser restart.
+
+[#llm](/tags/llm "Check all #llm posts")[#google-chrome](/tags/google-chrome "Check all #google-chrome posts")[#ai-security](/tags/ai-security "Check all #ai-security posts")
+
+Jul 30•4m read time•From [bleepingcomputer.com](https://api.daily.dev/r/6FAJgqkNw "bleepingcomputer.com")
+
+[![Post cover image](https://media.daily.dev/image/upload/f_auto,q_auto/v1/posts/b8fff3b60f8441d97fc1696e1a763aab?_a=AQAEuop)](https://api.daily.dev/r/6FAJgqkNw "Go to post")
+
+Table of contents
+
+[Related Articles:](https://api.daily.dev/r/6FAJgqkNw "Related Articles:")
+
+1 Upvote1 Comment7 Impressions
+
+Comment
+
+Bookmark
+
+Copy
+
+![Placeholder image for anonymous user](https://media.daily.dev/image/upload/s--qsFuKGv_--/t_logo,f_auto/public/noProfile)Share your thoughtsPost
+
+Share this post
+
+[![BleepingComputer's image](https://media.daily.dev/image/upload/s--as8nJ3qy--/f_auto,q_auto/v1774959951/logos/bleepingcomputer?_a=BAMAMiWQ0)](https://daily.dev/sources/bleepingcomputer)
+
+[BleepingComputer](https://daily.dev/sources/bleepingcomputer "https://daily.dev/sources/bleepingcomputer")
+
+160 Followers
+
+•
+
+1.2K Upvotes
+
+#### Would you recommend this post?
+
+Copy link
+
+Snapshot
+
+X
+
+WhatsApp
+
+Slack
+
+New Squad
+
+Copy linkShare with your friends

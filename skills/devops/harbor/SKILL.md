@@ -44,6 +44,9 @@ harbor intake --repo <path>     # what is queued, and why the rest is not
 
 Read the exit code, not the prose. `--pr` output is what belongs in a PR description.
 
+`--profile` is identity (skills, hooks, memory). `--agent-model` / `--agent-provider` overlay Hermes `-m` /
+`--provider` for this invocation only — do not clone a profile to change the endpoint.
+
 Under the verdict, the three newest `## Open questions` from the repo's `MEMORY.md` are printed. They are the
 frontier, not a pass criterion — read them before picking the next slice. A green gate on a build nobody can use is
 the failure mode this exists to shorten.

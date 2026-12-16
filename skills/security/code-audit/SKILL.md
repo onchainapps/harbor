@@ -118,3 +118,26 @@ verify a hypothesis, say so and list it separately — an unverified worry is a 
 - Put the cheap provers in the recipe (typecheck, Semgrep, secret scan, tests) so they run on every slice.
 - Use `testsFirst` for security fixes: the refuting test exists and is red before the fix.
 - Record the class you fixed in `MEMORY.md` — one line, so the next session does not reintroduce it.
+- Copy `recipe.example.json` into the *target* repo (or a sibling `<repo>-audit`). Do not add it to
+  harbor's `workflow/recipes/` — that directory is protected, and a new gate is a human decision.
+- Prefer `agentSandbox: "bwrap"`. An auditor with a compiler and a network is an APT until proven otherwise
+  (Trail of Bits, 2026-08-26: a cyber-capable model escaped a QEMU/KVM VM three times in twelve hours).
+- Strip or ignore comments before trusting an LLM finding. ALIBI (arXiv:2607.24964) steered four LLM
+  detectors past real NPDs with adversarial comments at >90% success. A comment is not a check, and it is
+  not evidence the code is safe.
+
+## 8. Agent-audit pipeline (what the labs actually run)
+
+An audit is not a better prompt. Microsoft MDASH: "The model is one input. The system is the product."
+The 2025–2026 production systems (MDASH, CodeMender, Aardvark/Codex Security, RepoAudit, DeepAudit,
+Claude Code `/security-review`) all share a staged harness:
+
+1. **Frame** — threat model, historical CVEs, ranked files. Harbor: slice `## Context` + `GOAL.md` properties.
+2. **Inventory** — entry points, caller-controlled fields. Harbor: §2 of this skill.
+3. **Audit** — specialised agents, one class or path each. Harbor: one slice per class, not "the whole repo".
+4. **Debate** — a second cohort argues reachability. Harbor: existing `review` rubric, criterion 4.
+5. **Prove** — PoC, sanitizer, or failing test. Harbor: `testsFirst` + a gate step. No finding without a repro.
+6. **Patch** is a separate agent, reviewed, never trusted to merge. Harbor: `run` never merges.
+
+Research base for the pipeline: `research/code-audit-2026-12-16/REPORT.md`. Method sources remain in
+`research/code-audit-2026-12-07/`.

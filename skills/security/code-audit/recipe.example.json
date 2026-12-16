@@ -1,0 +1,26 @@
+{
+  "name": "audit",
+  "notes": "Template, not a live harbor gate. Copy into the *target* repo (or a sibling <repo>-audit.json). Cheap provers every slice; the agent still writes properties and a finding with a repro. Semgrep missing is tool-error (exit 127), not a failing test — keep it required:false until the binary is on PATH. gitleaks is required. See skills/security/code-audit and research/code-audit-2026-12-16/REPORT.md.",
+  "skills": ["security/code-audit"],
+  "review": true,
+  "reviewProfile": "don-sec",
+  "agentSandbox": "bwrap",
+  "testsFirst": false,
+  "protect": ["AGENTS.md"],
+  "bootstrap": ["bun install --frozen-lockfile"],
+  "steps": [
+    { "id": "typecheck", "cmd": "bunx tsc --noEmit", "timeoutSec": 300 },
+    {
+      "id": "semgrep",
+      "cmd": "semgrep --config p/trailofbits --config p/owasp-top-ten --error --quiet .",
+      "timeoutSec": 300,
+      "required": false
+    },
+    {
+      "id": "secrets",
+      "cmd": "gitleaks detect --no-git --source . --exit-code 1",
+      "timeoutSec": 120
+    },
+    { "id": "test", "cmd": "bun test", "timeoutSec": 300 }
+  ]
+}

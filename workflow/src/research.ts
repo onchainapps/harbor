@@ -17,6 +17,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { section } from "./intake.ts";
+import { hermesOneshot, type AgentRoute } from "./agent.ts";
 
 /** Hard ceiling. A slice that needs more than this is a research task, not a code slice. */
 export const MAX_SOURCES = 12;
@@ -206,6 +207,7 @@ export async function summariseSources(opts: {
   worktree: string;
   agentCmd?: string;
   profile?: string;
+  route?: AgentRoute;
   taskFile: string;
   concurrency?: number;
 }): Promise<NoteResult[]> {
@@ -224,7 +226,7 @@ export async function summariseSources(opts: {
       const notePath = join(opts.worktree, "research", `${s.name}.note.md`);
       const cmd = opts.agentCmd
         ? ["bash", "-lc", opts.agentCmd]
-        : ["hermes", "-z", NOTE_RUBRIC, ...(opts.profile ? ["-p", opts.profile] : [])];
+        : hermesOneshot(NOTE_RUBRIC, { profile: opts.profile, route: opts.route });
       const proc = Bun.spawn(cmd, {
         cwd: opts.worktree,
         stdout: "pipe",

@@ -11,6 +11,31 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.40.0] — 2026-12-16
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added — per-run agent route, no extra profile (#32)
+
+- **`--agent-model` / `--agent-provider`** on `run`, `review`, `pursue`, `watch`. `--profile` stays identity
+  (skills, hooks, guardrails, memory). The flags overlay Hermes `-z -m` / `--provider` for that invocation only —
+  two consecutive runs can hit local `:8010` and Nous without cloning `~/.hermes/profiles/<name>` or spawning a
+  second gateway. A custom base URL is a named `providers:` entry in the profile, selected with `--agent-provider`;
+  Hermes `-z` does not take `--base-url`.
+- **`workflow/src/agent.ts`** is the one place that builds the Hermes argv. Stub `--agent` still bypasses it.
+
+### Added — agent-audit method
+
+- `skills/security/code-audit` now documents the 2025–2026 staged harness (frame → inventory → specialised
+  auditors → debate → prove) and ships `recipe.example.json` (typecheck + advisory Semgrep + gitleaks + tests,
+  `agentSandbox: bwrap`). Copy into the *target* repo; do not drop it in `workflow/recipes/` (protected).
+- Research: `research/code-audit-2026-12-16/` (MDASH, CodeMender, Aardvark, RepoAudit, DeepAudit, ALIBI,
+  Trail of Bits VM-escape). Method sources remain in `research/code-audit-2026-12-07/`.
+
+### Tests
+
+- 7 route-construction tests (parse, compose with `--profile`, never invent a profile name, stub path untouched).
+
 ## [0.39.0] — 2026-12-13
 
 **Action for consumers:** `harbor upgrade`. Promotion/daily slices may carry `## Provenance`; new verb `harbor promote`.
