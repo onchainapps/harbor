@@ -17,9 +17,25 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-const HERE = dirname(new URL(import.meta.url).pathname);
+export const HERE = dirname(new URL(import.meta.url).pathname);
 export const ROOT = resolve(HERE, "../..");
 export const RECIPES_DIR = join(ROOT, "workflow/recipes");
+
+/**
+ * Resolve a recipe's `repo` field to an absolute path.
+ *
+ * Absolute paths are used as-is. A relative `repo` is relative to the harbor checkout that owns the recipes
+ * (`workflow/recipes/../..`), so `"."` means harbor's own repo wherever the checkout lives (issue #35).
+ */
+export function recipeRepoPath(repo: string): string {
+  return isAbsolute(repo) ? resolve(repo) : resolve(ROOT, repo);
+}
+
+/** Does this recipe target `repo`? A missing `repo` matches nothing, as `pickGate` has always behaved. */
+export function recipeMatchesRepo(r: { repo?: string }, repo: string): boolean {
+  if (!r.repo) return false;
+  return recipeRepoPath(r.repo) === resolve(repo);
+}
 
 export interface Step {
   id: string;
@@ -41,6 +57,7 @@ export interface Step {
 
 export interface Recipe {
   name: string;
+  /** Target repo: absolute, or relative to this harbor checkout (`"."` = harbor itself). */
   repo?: string;
   notes?: string;
   /** Ref the guard diffs against. Default: auto-detect main → master → origin/HEAD. */
@@ -178,7 +195,7 @@ export async function pickGate(repo: string): Promise<string | null> {
   for (const entry of await listRecipes()) {
     try {
       const r = await loadRecipe(entry.file.replace(/\.json$/, ""));
-      if (r.repo && resolve(r.repo) === resolve(repo)) resolved.push(r);
+      if (recipeMatchesRepo(r, repo)) resolved.push(r);
     } catch {
       /* a broken recipe should not hide the working ones */
     }

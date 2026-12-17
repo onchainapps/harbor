@@ -15,6 +15,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { judge, parseSlice, resolveTasksDir, type Slice } from "./intake.ts";
 import { filterByRepo, readLedger, summarise } from "./ledger.ts";
+import { recipeRepoPath } from "./recipe.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = resolve(HERE, "../..");
@@ -122,7 +123,7 @@ async function main(): Promise<number> {
     for (const f of readdirSync(RECIPES).filter((f) => f.endsWith(".json"))) {
       try {
         const r = (await Bun.file(join(RECIPES, f)).json()) as { name: string; repo?: string };
-        if (r.repo && resolve(r.repo) === repo) names.push(r.name);
+        if (r.repo && recipeRepoPath(r.repo) === repo) names.push(r.name);
       } catch {
         /* ignore malformed recipe */
       }

@@ -11,6 +11,25 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.41.1] — 2026-12-16
+
+**Action for consumers:** `harbor upgrade`. No skill change.
+
+### Fixed — the self-gate recipe no longer hard-codes one checkout path (#35)
+
+- A recipe's `repo` may now be relative to the harbor checkout that owns the recipes: `"."` means harbor's own repo,
+  wherever it is cloned. `workflow/recipes/harbor.json` uses `"."`, so `doctor --repo <clone> --json` reports
+  `gateOk: true` and `bun test` passes in a clone at any path.
+- `pickGate`, `status` and `verify` resolve recipe repo paths through the shared `recipeRepoPath` / `recipeMatchesRepo`
+  helpers in `recipe.ts`; absolute repo fields keep working exactly as before.
+- Protected-path note: `workflow/recipes/harbor.json` changed (the `repo` field only — steps and `protect` unchanged);
+  gated with `--allow-protected`, recorded as OVERRIDE in evidence.
+
+### Tests
+
+- recipe test: a relative repo resolves to harbor's own checkout (`ROOT`); absolute repos stay exact; a missing repo
+  matches nothing; `pickGate(ROOT)` returns `harbor`.
+
 ## [0.41.0] — 2026-12-16
 
 **Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
