@@ -18,7 +18,7 @@
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { loadRecipe as loadRecipeShared, type Recipe, type Step } from "./recipe.ts";
+import { loadRecipe as loadRecipeShared, recipeRepoPath, type Recipe, type Step } from "./recipe.ts";
 import { acquireLeases, leasesFor, releaseLeases } from "./leases.ts";
 import { MEMORY_FILE, openQuestions, readMemory } from "./memory.ts";
 import { captureMetrics, compareGolden } from "./probe.ts";
@@ -285,7 +285,7 @@ const recipe = await loadRecipeForGate(args.recipe);
 if (recipe.sandbox === "bwrap" && !Bun.which("bwrap")) {
   usage(`recipe '${recipe.name}' asks for bwrap but it is not on PATH — install bubblewrap or set sandbox: "none"`);
 }
-const repo = resolve(args.repo || recipe.repo || process.cwd());
+const repo = args.repo ? resolve(args.repo) : recipe.repo ? recipeRepoPath(recipe.repo) : process.cwd();
 
 if (!existsSync(repo)) usage(`repo does not exist: ${repo}`);
 

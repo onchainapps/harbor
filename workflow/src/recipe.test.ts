@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadRecipe } from "./recipe.ts";
+import { loadRecipe, pickGate, recipeMatchesRepo, recipeRepoPath, ROOT } from "./recipe.ts";
 
 let dir = "";
 
@@ -85,5 +85,19 @@ describe("recipe extends", () => {
 
   test("missing recipe names the directory it looked in", async () => {
     await expect(loadRecipe("no-such-recipe-anywhere")).rejects.toThrow(/recipe not found/);
+  });
+
+  test("a relative repo means harbor's own checkout, so the self-gate travels with a clone", async () => {
+    // Issue #35: harbor.json used to hard-code one developer's absolute path; any other clone got gateOk false.
+    const r = await loadRecipe("harbor");
+    expect(r.repo).toBe(".");
+    expect(recipeRepoPath(".")).toBe(ROOT);
+    expect(recipeMatchesRepo(r, ROOT)).toBe(true);
+    expect(recipeMatchesRepo(r, join(ROOT, "research"))).toBe(false);
+    // Absolute repo fields stay absolute and exact; a missing repo still matches nothing.
+    expect(recipeMatchesRepo({ repo: "/tmp/elsewhere" }, "/tmp/elsewhere")).toBe(true);
+    expect(recipeMatchesRepo({ repo: "/tmp/elsewhere" }, "/tmp/other")).toBe(false);
+    expect(recipeMatchesRepo({}, ROOT)).toBe(false);
+    expect(await pickGate(ROOT)).toBe("harbor");
   });
 });

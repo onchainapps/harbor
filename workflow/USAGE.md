@@ -158,7 +158,7 @@ $ harbor gate wild-west-client --pr
 
 | Field | Default | Meaning |
 |---|---|---|
-| `repo` | cwd | where steps run; overridable with `--repo` |
+| `repo` | cwd | where steps run; absolute, or relative to harbor's own checkout (`"."` = harbor itself); overridable with `--repo` |
 | `base` | auto: `main` → `master` → `origin/HEAD` | ref the guard diffs against |
 | `protect` | none | path prefixes; any changed **or untracked** match fails the gate first |
 | `steps[].required` | `true` | `false` = advisory, failure is recorded but does not block |

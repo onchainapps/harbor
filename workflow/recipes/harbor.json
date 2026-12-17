@@ -1,7 +1,7 @@
 {
   "name": "harbor",
   "primary": true,
-  "repo": "/media/bakon/data/Dev/bakons/agentic-development",
+  "repo": ".",
   "base": "main",
   "protect": [
     "workflow/recipes/",
