@@ -5,8 +5,9 @@
   "base": "master",
   "protect": ["tests/held-out/", "obligations/"],
   "bootstrap": ["bun install --frozen-lockfile"],
-  "notes": "Bun test suite, 567 tests, 17-28s. Measured 2026-12-01. Base is `master`, not `main` — the guard caught that by failing closed on a wrong ref instead of silently passing.",
+  "notes": "Bun test suite (~590 tests, 17-28s) + gitleaks history scan (slice 06: requires gitleaks >= 8 on PATH, ~/.local/bin/gitleaks; .gitleaks.toml in the repo pins the revoked pre-rotation hits to commit 23255d4). Measured 2026-12-19. Base is `master`, not `main` — the guard caught that by failing closed on a wrong ref instead of silently passing.",
   "steps": [
-    { "id": "test", "cmd": "bun test", "timeoutSec": 600 }
+    { "id": "test", "cmd": "bun test", "timeoutSec": 600 },
+    { "id": "gitleaks", "cmd": "gitleaks detect --source . --redact --exit-code 1 --no-banner", "timeoutSec": 180 }
   ]
 }
