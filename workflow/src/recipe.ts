@@ -53,6 +53,18 @@ export interface Step {
   golden?: string;
   /** Float tolerance for a numeric probe (`1e-2`). Without it, the comparison is exact bytes. */
   tol?: number | string;
+  /**
+   * Regexes that must appear in what the step printed — stdout/stderr, plus the log file named by `log`. This is how
+   * "the program said it did the thing" becomes a verdict: an agent cannot watch the program run, it can only read
+   * what the program said.
+   */
+  expect?: string[];
+  /**
+   * Path (relative to the repo) of the log file the step's program wrote. Recorded in the evidence — bytes, lines,
+   * digest, last 25 lines — and searched by `expect`. Declared without `expect` it still asserts "this run left a
+   * log": missing or empty fails the step.
+   */
+  log?: string;
 }
 
 export interface Recipe {
@@ -170,6 +182,10 @@ export async function loadRecipe(ref: string, depth = 0, near?: string): Promise
   if (!merged.steps?.length) throw new Error(`recipe '${merged.name}' has no steps — a gate must say pass or fail`);
   for (const s of merged.steps) {
     if (!s.id || !s.cmd) throw new Error(`recipe '${merged.name}' has a step without id/cmd: ${JSON.stringify(s)}`);
+    if (s.expect !== undefined && !Array.isArray(s.expect))
+      throw new Error(`recipe '${merged.name}' step '${s.id}': expect must be an array of regexes`);
+    if (s.log !== undefined && typeof s.log !== "string")
+      throw new Error(`recipe '${merged.name}' step '${s.id}': log must be a path`);
   }
   return merged;
 }

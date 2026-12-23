@@ -98,6 +98,25 @@ not an expression language in a recipe.
 `tol`. A missing golden is a failure; accepting one is `HARBOR_UPDATE_GOLDEN=1`, an explicit act followed by a reviewable
 diff.
 
+### Logs are evidence — `expect` and `log`
+
+An agent cannot watch a program run; it can only read what the program said. So a step that runs the program can
+assert the program *said* it booted:
+
+```json
+{ "id": "smoke", "cmd": "bun run smoke > logs/smoke.log 2>&1",
+  "log": "logs/smoke.log", "expect": ["event=boot", "event=ready slot=\\d+"] }
+```
+
+- `expect` — regexes that must appear in what the step printed (stdout/stderr **and** the `log` file). A pattern that
+  never appeared fails the step and is named.
+- `log` — the file the program wrote, relative to the repo. The evidence records bytes, lines, a digest and the last
+  25 lines; a missing or empty log fails the step. On failure the end of the log is printed next to the verdict.
+
+A test proves a path you knew about; a log is how the next agent sees the path nobody predicted. `harbor init` seeds a
+`<name>-smoke` recipe from a `smoke`/`boot` script so a new project starts with a place to declare what a healthy run
+must log.
+
 ### Golden-input tests
 
 The rule that follows from both: **a slice that touches a parser, a codec, or a graph/op path ships a fixed-input
@@ -242,6 +261,8 @@ the frontier belongs on the one screen a session always reads.
 | `steps[].timeoutSec` | default 900; on expiry the step is killed and reported `timeout` |
 | `steps[].capture` | regex over the step's output; named groups become numbers in the evidence (`bench.toks: 61.2`). Harbor records the measurement, not a threshold |
 | `steps[].probe` / `golden` / `tol` | compare the file the step produced against a golden: exact bytes without `tol`, numeric relative tolerance with it. `HARBOR_UPDATE_GOLDEN=1` accepts a new golden |
+| `steps[].expect` | regexes that must appear in the step's output or its `log` file. Unmatched → the step fails, the pattern is named |
+| `steps[].log` | the log file the program wrote; recorded in the evidence (bytes, lines, digest, last 25 lines) and searched by `expect`. Missing or empty → the step fails |
 
 **Step status vocabulary:** `passed` · `failed` · `timeout` · `tool-error` · `blocked`.
 `tool-error` (exit 127, command not found) is a missing dependency, **not** a failing test. `blocked` means the

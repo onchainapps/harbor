@@ -47,6 +47,7 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
 - 2026-12-15 · bakon · goal achieved: Close the audit criticals before the first mainnet block (epoch 675, 2026-12-20 21:44Z): (1) the block store validates its index and tail on every read and refuses a second writer (directory lock); (2) the mempool fails closed - no unvalidated admission or forging path; (3) Dijkstra sub-transactions are validated by the SUBLEDGER rules and is_valid=false Dijkstra transactions run the always-run phase-1 rules. — audit criticals closed: storage tail validation+dir lock+recoverTail+hash index (ee2a5df, 0dc52f6, 4d6a8e8, 481ef43), mempool fail-closed (6657a8f), Dijkstra is_valid=false always-run rules (2efff45), SUBLEDGER sub-tx phase-2 (89dbb42), child required datums (311f40f), child metadata binding (d84e9db); gate 4bffc53b5614c2b9, full suite 1658 pass, e2e 9 pass / 1 skip
 - 2026-12-16 · bakon · upgrade keeps local commits instead of refusing (issue #34): fast-forward when clean, rebase local commits onto origin/main when the tracked tree is clean, and leave a conflicted rebase in place (never auto-abort) with the exact continue/abort command printed; untracked files survive, only tracked dirt blocks — the recipes directory is protected, so the easiest thing for a user to accumulate on main is local commits that cannot be edited away by a gate
 - 2026-12-16 · bakon · recipe `repo` is absolute or relative to harbor's own checkout (`"."` = harbor itself), so harbor.json no longer hard-codes /media/bakon/... — doctor --repo <clone> reports gateOk and the self-gate recipe travels with a clone (issue #35); pickGate/status/verify share recipeRepoPath/recipeMatchesRepo
+- 2026-12-23 · bakon · logs are the agent's senses: a step may declare `expect` (regexes the run must have printed) and `log` (the file the program wrote — bytes, lines, digest and last 25 lines in the evidence); a missing/empty log or an unmatched expect fails the step. `expect` alone is one field on an existing step; `init` seeds a `-smoke` recipe from a smoke/boot script; PROMPT.md carries the standing rule so every slice that touches a runtime path names its event
 
 ## Dead ends
 
@@ -87,3 +88,6 @@ Sections: **Decisions** (chosen, with the reason), **Dead ends** (tried, failed,
   is wrong is worse than none, and the Radiance case (four cards, one container) is the argument for probing.
 - 2026-12-05 · harbor · `wild_west` has no remote, so `run` legitimately stops at `passed-local-only`. Decide whether
   that repo gets a remote or a different merge path.
+- 2026-12-23 · harbor · the `log` record in the evidence keeps bytes, lines, digest and the last 25 lines — not the log
+  file itself. Enough to see how a run ended, not enough to grep a long run after its worktree is gone. Store the file
+  next to the evidence when a step declares `log`, or is the tail plus digest the right amount of forever?

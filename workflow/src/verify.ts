@@ -22,6 +22,7 @@ import { loadRecipe as loadRecipeShared, recipeRepoPath, type Recipe, type Step 
 import { acquireLeases, leasesFor, releaseLeases } from "./leases.ts";
 import { MEMORY_FILE, openQuestions, readMemory } from "./memory.ts";
 import { captureMetrics, compareGolden } from "./probe.ts";
+import { checkStepLog, type LogFinding } from "./log.ts";
 
 interface StepResult {
   id: string;
@@ -34,6 +35,8 @@ interface StepResult {
   metrics?: Record<string, number>;
   /** Golden-file probe result when the step declared `golden`. */
   probe?: { golden: string; ok: boolean; detail: string };
+  /** What the step's log said, when the step declared `log` or `expect`. */
+  log?: LogFinding;
 }
 
 // A fixed vocabulary, borrowed from Selûne's evidence records: a missing tool is not a failing test, and telling
@@ -171,13 +174,18 @@ async function runStep(repo: string, step: Step, sandbox: "none" | "bwrap" = "no
     }
   }
   const probe = step.golden && exit === 0 ? await compareGolden(repo, step) : undefined;
+  // Read the log whether or not the step exited 0: a crashed program's last lines are the evidence for why.
+  const logFinding = await checkStepLog(repo, step, `${stdout}\n${stderr}`);
+  const logFailed = logFinding?.ok === false;
 
   const status: StepStatus = timedOut
     ? "timeout"
     : exit === 0
       ? probe && !probe.ok
         ? "failed"
-        : "passed"
+        : logFailed
+          ? "failed"
+          : "passed"
       : missingTool
         ? "tool-error"
         : "failed";
@@ -189,9 +197,14 @@ async function runStep(repo: string, step: Step, sandbox: "none" | "bwrap" = "no
     ms: Math.round(performance.now() - started),
 
     status,
-    tail: [...lines.slice(-TAIL_LINES), ...(probe && !probe.ok ? [`probe failed: ${probe.detail}`] : [])],
+    tail: [
+      ...lines.slice(-TAIL_LINES),
+      ...(probe && !probe.ok ? [`probe failed: ${probe.detail}`] : []),
+      ...(logFailed ? [...logFinding!.reasons, ...(logFinding!.record?.tail ?? []).map((l) => `log| ${l}`)] : []),
+    ],
     ...(metrics && Object.keys(metrics).length ? { metrics } : {}),
     ...(probe ? { probe } : {}),
+    ...(logFinding ? { log: logFinding } : {}),
   };
 }
 
@@ -351,11 +364,29 @@ for (const step of failedOn ? [] : recipe.steps) {
     for (const [k, v] of Object.entries(r.metrics)) console.error(`   · ${k} = ${v}`);
   }
   if (!args.json && r.probe) console.error(`   · probe ${r.probe.ok ? "ok" : "FAILED"}: ${r.probe.detail}`);
+  if (!args.json && r.log) {
+    if (r.log.record)
+      console.error(
+        `   · log ${r.log.record.path}: ${r.log.record.lines} lines, ${r.log.record.bytes}b, ${r.log.record.digest}`,
+      );
+    for (const x of r.log.reasons) console.error(`   ! ${x}`);
+    // On failure the end of the log is the answer to "and then what happened?" — show it, not just the path.
+    if (!r.log.ok && r.log.record) {
+      for (const l of r.log.record.tail.slice(-5)) console.error(`   log| ${l}`);
+    }
+  }
 
   const required = step.required !== false;
-  if ((r.exit !== 0 || r.probe?.ok === false) && required) {
+  const rejected = r.exit !== 0 || r.probe?.ok === false || r.log?.ok === false;
+  if (rejected && required) {
     failedOn = step.id;
-    if (!args.json) console.error(`✗ ${step.id} ${r.exit !== 0 ? `exited ${r.exit}` : "failed its probe"} in ${r.ms}ms\n`);
+    const why =
+      r.exit !== 0
+        ? `exited ${r.exit}`
+        : r.probe?.ok === false
+          ? "failed its probe"
+          : "failed its log check";
+    if (!args.json) console.error(`✗ ${step.id} ${why} in ${r.ms}ms\n`);
     break;
   }
   if (!args.json) console.error(`✓ ${step.id} ${r.ms}ms\n`);
