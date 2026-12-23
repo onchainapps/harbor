@@ -122,6 +122,21 @@ A step can go beyond exit codes: `capture` pulls numbers into the evidence (`ben
 compares a produced file against a reference (exact bytes, or relative numeric tolerance; `HARBOR_UPDATE_GOLDEN=1`
 accepts a new golden). The threshold stays in the script whose diff a human reviews — never an expression in a recipe.
 
+## Logs are evidence too
+
+An agent cannot watch a program run; it can only read what the program said. A step can therefore assert the log:
+
+- `expect: ["event=boot", "event=ready slot=\\d+"]` — regexes that must appear in the step's stdout/stderr.
+- `log: "logs/smoke.log"` — the file the program wrote. Recorded in the evidence (bytes, lines, digest, last 25
+  lines) and searched by `expect`. Declared alone it still asserts "the run left a non-empty log".
+
+A missing or empty log, or an `expect` pattern that never appeared, **fails the step** like any other test. When it
+fails, the end of the log is printed next to the verdict — that is the answer to "and then what happened?".
+
+So: when you add or change something a program does at runtime, emit a line per state transition (`event=… id=…
+ok=…`, one per line, no secrets) and make sure the recipe's smoke step names that event in `expect`. `harbor init`
+seeds a `<name>-smoke` recipe from a `smoke`/`boot` script — that is where the program's own gate lives.
+
 ## Guards before the gate
 
 A run cannot pass without work. Before the gate: the agent must have actually run (`blocked-infra` otherwise), the

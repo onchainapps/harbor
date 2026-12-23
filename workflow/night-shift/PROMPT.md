@@ -41,6 +41,17 @@ Rules: one narrow question per call; ask for evidence, not prose; never let a su
 - **Never guess.** If a decision is yours to make that only the human can make (a price, a name, two designs
   with a trade-off), stop and ask.
 
+## Logging — the only way anyone sees the program run
+
+A test proves a path you knew about; a log is how the next agent sees the path nobody predicted. When you add or
+change anything the program does at runtime — an entry point, a loop, a server start, a tx submission, a retry — emit
+one line per state transition with the identifier that makes it findable (tx hash, slot, peer, order id) and the
+outcome. One event per line, machine-readable (`event=boot slot=1234 ok=true`), no secrets, no multi-line dumps.
+
+If a gate step declares `log` or `expect`, the gate is already reading what the program said: add the event you just
+introduced to `expect` so it cannot disappear silently. If the repo has no such step and the slice touched a runtime
+path, say so in the PR body — a program nobody can see is a program nobody can debug.
+
 ## Project memory
 
 The repo keeps a `MEMORY.md`: the why behind decisions, dead ends, and environment traps. A summary is in this

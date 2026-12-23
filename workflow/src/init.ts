@@ -25,6 +25,8 @@ interface Detected {
   bootstrap: string[];
   base: string;
   evidence: string[];
+  /** Command that runs the program end to end, when the repo has one — the seed for a `-smoke` recipe. */
+  smoke?: string;
 }
 
 function arg(argv: string[], n: string): string | undefined {
@@ -68,6 +70,7 @@ export function detect(repo: string): Detected {
   const evidence: string[] = [];
   const steps: Detected["steps"] = [];
   let bootstrap: string[] = [];
+  let smoke: string | undefined;
 
   const template = detectTemplate(repo);
   evidence.push(`template: ${template}`);
@@ -114,7 +117,13 @@ export function detect(repo: string): Detected {
     else if (has(repo, "tsconfig.json") && pkgPath) steps.push({ id: "typecheck", cmd: "bunx tsc --noEmit", timeoutSec: 300 });
 
     if (scripts.test) steps.push({ id: "test", cmd: run("test"), timeoutSec: 600 });
-    if (scripts.smoke) evidence.push(`smoke script exists (${run("smoke")}) — keep it OUT of the loop gate`);
+    // A smoke/boot script runs the program, not its tests — that is where a log belongs, so it gets its own
+    // recipe (`<name>-smoke`) instead of slowing the loop gate down.
+    const smokeScript = ["smoke", "boot"].find((k) => scripts[k]);
+    if (smokeScript) {
+      smoke = run(smokeScript);
+      evidence.push(`smoke script exists (${smoke}) — seeded into the -smoke recipe, kept OUT of the loop gate`);
+    }
 
     // Bundle last: it is usually the expensive one and it is a pre-merge check, not a per-slice check.
   } else if (has(repo, "Cargo.toml")) {
@@ -131,7 +140,7 @@ export function detect(repo: string): Detected {
   // Base ref: prefer whatever this repo actually calls its trunk.
   const base = baseOf(repo);
 
-  return { steps, bootstrap, base, evidence };
+  return { steps, bootstrap, base, evidence, ...(smoke ? { smoke } : {}) };
 }
 
 function baseOf(repo: string): string {
@@ -200,6 +209,38 @@ if (import.meta.main) {
   await Bun.write(path, `${JSON.stringify(recipe, null, 2)}\n`);
   await mkdir(join(repo, ".harbor"), { recursive: true });
 
+  // A smoke/boot script is how the program itself runs — and a run is where an agent can see anything at all. Give
+  // it its own recipe with a `log` step: `expect` is where the events that prove the program booted get listed, so
+  // "it works" becomes something the gate can read instead of something a session has to take on faith.
+  let smokePath: string | undefined;
+  if (d.smoke) {
+    smokePath = join(RECIPES, `${name}-smoke.json`);
+    if (!existsSync(smokePath) || force) {
+      const smokeRecipe = {
+        name: `${name}-smoke`,
+        repo,
+        base: d.base,
+        protect: recipe.protect,
+        bootstrap: d.bootstrap,
+        notes:
+          "runs the program, not its tests — a smoke script is where the program is allowed to be slow. `log` is the " +
+          "file the run wrote; `expect` is what a healthy run must say. Fill `expect` with the events that prove it " +
+          "booted (add a line per state transition in the program if there are none), and point `log` at wherever " +
+          "the program already writes. A missing/empty log or an unmatched expect fails the step: an agent cannot " +
+          "watch the program, it can only read what the program said.",
+        steps: [
+          {
+            id: "smoke",
+            cmd: `mkdir -p logs && ${d.smoke} > logs/smoke.log 2>&1`,
+            log: "logs/smoke.log",
+            timeoutSec: 120,
+          },
+        ],
+      };
+      await Bun.write(smokePath, `${JSON.stringify(smokeRecipe, null, 2)}\n`);
+    }
+  }
+
   // Seed the blueprint golden from the current build, so the first gate can pass. The next intentional change to the
   // validators then shows up as a reviewable diff (or is accepted with HARBOR_UPDATE_GOLDEN=1).
   const seeded = await seedBlueprintGolden(repo);
@@ -210,11 +251,14 @@ if (import.meta.main) {
   console.log(`  base:     ${d.base}`);
   console.log(`  bootstrap:${recipe.bootstrap.length ? " " + recipe.bootstrap.join(", ") : " (none)"}`);
   for (const s of recipe.steps) console.log(`  gate:     ${s.id} → ${s.cmd}  (timeout ${s.timeoutSec}s)`);
+  if (smokePath) console.log(`  smoke:    ${smokePath}  (runs the program; declare what it must log)`);
   console.log(`
 Next, in this order:
   1. harbor gate ${name}              # is the baseline green? measure the time
   2. harbor doctor --repo ${repo}
-  3. harbor new 01-first-slice "..."  # then fill Acceptance + Files
+  3. harbor new 01-first-slice "..."  # then fill Acceptance + Files${
+    smokePath ? `\n  4. harbor gate ${name}-smoke       # then fill \`expect\`: the events a healthy run must log` : ""
+  }
 If step 1 takes more than ~60s, split the recipe: fast steps stay, slow ones become ${name}-full.`);
   process.exit(0);
 }

@@ -11,6 +11,33 @@ Versioning: [SemVer](https://semver.org/). Every entry says what an **agent usin
 
 Nothing yet.
 
+## [0.42.0] — 2026-12-23
+
+**Action for consumers:** `harbor upgrade`, then `harbor skill install --profile <name>`.
+
+### Added — logs are evidence: `expect` and `log` on a gate step
+
+- A recipe step may now declare **`expect`** — regexes that must appear in what the step printed (stdout/stderr plus
+  the `log` file) — and **`log`** — the file the program wrote, relative to the repo. The gate records the log's
+  bytes, non-empty lines, a 16-hex digest and the last 25 lines in the evidence, and fails the step when the log is
+  missing or empty or an `expect` pattern never appeared (the missing pattern is named; on failure the tail of the
+  log is printed next to the verdict).
+- `expect` alone needs no log file: `{"id":"smoke","cmd":"bun run smoke","expect":["event=ready"]}` is one field on an
+  existing step and turns "the program booted" into a verdict. `log` alone asserts "this run left a non-empty log".
+- `harbor init` now seeds a **`<name>-smoke.json`** recipe from the repo's `smoke`/`boot` script (kept out of the loop
+  gate — booting the program is slower than `tsc`): one `smoke` step that runs it with its output redirected to
+  `logs/smoke.log`, declared as `log`, and the next-steps text telling you to fill `expect`.
+- The every-slice prompt (`workflow/night-shift/PROMPT.md`) gains a standing logging rule: one machine-readable line
+  per state transition on any runtime path you touch, and add the event you introduced to the step's `expect`.
+
+### Tests
+
+- `log.test.ts` — 11 unit tests on `checkStepLog`/`readLog` (present/missing/empty log, bytes/lines/digest/tail,
+  pattern in stdout vs log file, missing pattern named, invalid regex, tail bounded) and 4 through the real CLI:
+  a log-bearing step passes with its facts in the evidence, an unmatched `expect` fails and prints `log|` lines, a
+  never-written log fails, and `expect` on stdout alone passes without a log file.
+- `init.test.ts` — a `smoke` script is detected as the smoke command, `boot` is the fallback, `start` is not.
+
 ## [0.41.1] — 2026-12-16
 
 **Action for consumers:** `harbor upgrade`. No skill change.

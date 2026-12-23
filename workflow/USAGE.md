@@ -163,6 +163,19 @@ $ harbor gate wild-west-client --pr
 | `protect` | none | path prefixes; any changed **or untracked** match fails the gate first |
 | `steps[].required` | `true` | `false` = advisory, failure is recorded but does not block |
 | `steps[].timeoutSec` | 900 | on expiry the step is killed → status `timeout` |
+| `steps[].expect` | none | regexes that must appear in what the step printed — stdout/stderr plus the `log` file. Unmatched → step fails, pattern named |
+| `steps[].log` | none | file the program wrote (relative to the repo); recorded in the evidence as bytes, lines, digest and the last 25 lines. Missing or empty → step fails |
+
+**Logs are a verdict, not a claim.** An agent cannot watch a program run; it can only read what the program said.
+So a step that runs the program can assert that the program *said* it booted:
+
+```json
+{ "id": "smoke", "cmd": "bun run smoke > logs/smoke.log 2>&1", "log": "logs/smoke.log",
+  "expect": ["event=boot", "event=ready slot=\\d+"] }
+```
+
+`harbor init` seeds a `<name>-smoke` recipe from the repo's `smoke`/`boot` script (kept out of the loop gate, because
+booting the program is slower than `tsc`); fill in `expect` with the events a healthy run must emit.
 
 **Naming convention:** shortest name is the fast gate the loop runs (`my-repo`); longer names are pre-merge or
 nightly (`my-repo-bundle`). `doctor` resolves this by name length, so the convention is load-bearing.

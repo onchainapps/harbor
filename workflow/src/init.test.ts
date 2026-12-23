@@ -87,3 +87,29 @@ describe("detected steps for Cardano", () => {
     expect(await seedBlueprintGolden(withBlueprint)).toBeNull(); // already there
   });
 });
+
+describe("a smoke/boot script becomes a log-bearing smoke recipe", () => {
+  test("package.json smoke script is detected as the smoke command", async () => {
+    const path = await repo("bun-smoke", {
+      "bun.lock": "",
+      "package.json": JSON.stringify({ scripts: { test: "bun test", smoke: "bun run src/main.ts" } }),
+    });
+    const d = detect(path);
+    expect(d.smoke).toBe("bun run smoke");
+    expect(d.evidence.join(" ")).toContain("smoke script exists (bun run smoke)");
+  });
+
+  test("boot is the fallback name, and start is not (a server never exits)", async () => {
+    const boot = await repo("bun-boot", {
+      "bun.lock": "",
+      "package.json": JSON.stringify({ scripts: { test: "bun test", boot: "bun boot.ts" } }),
+    });
+    expect(detect(boot).smoke).toBe("bun run boot");
+
+    const start = await repo("bun-start", {
+      "bun.lock": "",
+      "package.json": JSON.stringify({ scripts: { test: "bun test", start: "bun serve.ts" } }),
+    });
+    expect(detect(start).smoke).toBeUndefined();
+  });
+});
